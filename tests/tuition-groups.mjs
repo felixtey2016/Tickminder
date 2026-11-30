@@ -139,7 +139,7 @@ await login('next-genn-edu-admin');await ok('manage',{action:'permanentDelete',k
 assert.throws(()=>sqlite.prepare("UPDATE accounts SET group_id='school-b' WHERE id='next-genn-edu-admin'").run(),/immutable/);
 const merger=(await load('lib/account-merge.ts')).module;assert.ok((await merger.prepareAccountMerge(await auth.currentBusinessAccount(),'school-b-pending',true)).error);
 googleProfile={id:'new-google',name:'New Google',email:'new-google@example.test'};
-let registered=await ok('auth',{credential:'fixture-verified-provider',groupCode:'school-b'});assert.equal(registered.account.groupId,'school-b');
+let registered=await ok('auth',{credential:'fixture-verified-provider',groupCode:'school-b',phone:'0123456789'});assert.equal(registered.account.groupId,'school-b');
 registered=await ok('auth',{credential:'fixture-verified-provider',groupCode:'next-genn-edu'});assert.equal(registered.account.groupId,'school-b');
 googleProfile={id:'invalid-google',name:'Invalid',email:'invalid@example.test'};await deny('auth',{credential:'fixture-verified-provider',groupCode:'not-an-invitation'});assert.equal(sqlite.prepare("SELECT count(*) n FROM accounts WHERE id='invalid-google'").get().n,0);
 await login('school-b-admin');assert.equal((await call('sheet-sync',{action:'preview',mode:'billable'})).status,410,'Retired Sheet integration is unavailable in every group');

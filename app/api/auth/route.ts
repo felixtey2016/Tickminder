@@ -13,7 +13,8 @@ import { rows } from "@/lib/learning-server";
 import { adminAuthority } from "@/lib/admin-authority";
 import { adminPermissionContext } from "@/lib/admin-permission-access";
 import { transferAccountSession } from "@/lib/account-session";
-import { studentContactRequired } from "@/lib/student-contact";
+import { StudentContactError, studentContactRequired } from "@/lib/student-contact";
+import { normalizeTickLearnPhone } from '@/lib/ticklearn-phone';
 import { GOOGLE_LINK_PROMPT_SKIPPED, googleLinkOnboardingEligible } from "@/lib/google-link-onboarding";
 import {watchPreviewConfig, watchPreviewEntry} from "@/lib/watch-preview-config";
 import {isTickLearnAccount} from '@/lib/ticklearn-account';
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (new URL(request.url).origin !== request.headers.get("origin")) return NextResponse.json({ error: "Origin mismatch" }, { status: 403 });
   try {
-    const body = await request.json() as { credential?: string; username?: string; password?: string;groupCode?:unknown };
+    const body = await request.json() as { credential?: string; username?: string; password?: string;groupCode?:unknown;phone?:unknown;phoneKind?:unknown };
     if (body.username !== undefined) {
       const identifier = normalizeUsername(body.username);
       const emailLogin = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) && identifier.length <= 254;
@@ -89,11 +90,18 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const group=!existing&&!bootstrapAdmin?await registrationGroup(body.groupCode):null;
     if(!existing&&!bootstrapAdmin&&!group)return NextResponse.json({error:"集团邀请链接无效或已停用"},{status:400});
-    if (!existing) await db.batch([
-      db.insert(accounts).values({ groupId:bootstrapAdmin?null:group!.id, id: profile.id, email: profile.email, name: profile.name, role: bootstrapAdmin ? "admin" : "pending", createdAt: now, pendingExpiresAt: bootstrapAdmin ? null : pendingDeadline(new Date(now)), activatedAt: bootstrapAdmin ? now : null, activationReason: bootstrapAdmin ? "owner" : null }).onConflictDoNothing(),
+    if (!existing) {
+      if (body.phone === undefined) return NextResponse.json({needsPhone:true},{status:422,headers:{'Cache-Control':'no-store'}});
+      const contactPhone = normalizeTickLearnPhone(body.phone);
+      const contactPhoneKind = body.phoneKind ?? 'student';
+      if (contactPhoneKind !== 'student' && contactPhoneKind !== 'parent') {
+        throw new StudentContactError('请选择学生本人或家长的联系电话');
+      }
+      await db.batch([
+      db.insert(accounts).values({ groupId:bootstrapAdmin?null:group!.id, id: profile.id, email: profile.email, name: profile.name, role: bootstrapAdmin ? "admin" : "pending", createdAt: now, pendingExpiresAt: bootstrapAdmin ? null : pendingDeadline(new Date(now)), activatedAt: bootstrapAdmin ? now : null, activationReason: bootstrapAdmin ? "owner" : null, contactPhone, contactPhoneKind, contactPhoneUpdatedAt:now }).onConflictDoNothing(),
       db.insert(googleIdentities).values({ subject: profile.id, accountId, email: profile.email, linkedAt: now }).onConflictDoNothing(),
-    ]);
-    else await db.batch([
+      ]);
+    } else await db.batch([
       db.update(accounts).set({ email: profile.email, ...(bootstrapAdmin ? {role:"admin", activatedAt: existing.activatedAt || now, activationReason: existing.activationReason || "owner", pendingExpiresAt:null} : {}) }).where(eq(accounts.id, accountId)),
       db.insert(googleIdentities).values({ subject: profile.id, accountId, email: profile.email, linkedAt: now }).onConflictDoUpdate({target:googleIdentities.subject,set:{email:profile.email}}),
     ]);
@@ -105,6 +113,7 @@ export async function POST(request: Request) {
     response.cookies.set("tuition_session", session.token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires: new Date(session.expiresAt) });
     return response;
   } catch (error) {
+    if (error instanceof StudentContactError) return NextResponse.json({error:error.message === 'Invalid mobile number' ? '请填写含国家代码的联系电话，例如 +60123456789' : error.message},{status:400,headers:{'Cache-Control':'no-store'}});
     if (error instanceof StaleSessionCredentialError) return NextResponse.json({ error: "账号或密码错误" }, { status: 401, headers: { "Cache-Control": "no-store" } });
     const message = error instanceof Error ? error.message : "";
     return NextResponse.json({ error: /无法连接 Google 登录验证服务/.test(message) ? message : /Google login is not configured/.test(message) ? "Google 登录尚未配置" : /Invalid Google|Google signing key unavailable|Google key lookup failed/.test(message) ? "Google 登录验证失败，请重试" : "登录失败，请稍后重试" }, { status: 400 });

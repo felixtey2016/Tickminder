@@ -44,7 +44,14 @@ async function google(id,email){const enc=o=>Buffer.from(JSON.stringify(o)).toSt
 function req(body,path='/api/auth',headers={}){return new Request('https://test.invalid'+path,{method:'POST',headers:{origin:'https://test.invalid','content-type':'application/json',...headers},body:JSON.stringify(body)});}
 async function call(handler,body,path){const r=await handler.POST(req(body,path));const data=await r.json();if(r.headers.has('set-cookie'))token=r.headers.get('set-cookie').split(';')[0].split('=')[1];return {status:r.status,data};}
 const now=new Date().toISOString(),credential=await google('new-google','student@example.test');
-const signedIn=await call(auth,{credential});assert.equal(signedIn.status,200);assert.equal(signedIn.data.account.id,'new-google');assert.equal(signedIn.data.account.requiresAccountSetup,true);let a=(await (await auth.GET()).json()).account;
+const needPhone=await call(auth,{credential});assert.equal(needPhone.status,422);assert.equal(needPhone.data.needsPhone,true);
+assert.equal((await call(auth,{credential,phone:'letters'})).status,400);
+assert.equal((await call(auth,{credential,phone:'0123456789',phoneKind:'invalid'})).status,400);
+assert.equal(sqlite.prepare('SELECT id FROM accounts WHERE id=?').get('new-google'),undefined);
+assert.equal(sqlite.prepare('SELECT account_id FROM google_identities WHERE subject=?').get('new-google'),undefined);
+assert.equal(token,'','Missing or invalid phone does not issue a session');
+const signedIn=await call(auth,{credential,phone:'0123456789',phoneKind:'parent'});assert.equal(signedIn.status,200);
+assert.equal(signedIn.data.account.contactPhone,'+60123456789');assert.equal(signedIn.data.account.contactPhoneKind,'parent');assert.equal(signedIn.data.account.id,'new-google');assert.equal(signedIn.data.account.requiresAccountSetup,true);let a=(await (await auth.GET()).json()).account;
 assert.equal(a.id,'new-google');assert.equal(a.requiresAccountSetup,true);assert.equal(a.assignmentStatus,'PENDING_ASSIGNMENT');assert.equal(Date.parse(a.pendingExpiresAt)-Date.parse(sqlite.prepare('SELECT created_at FROM accounts WHERE id=?').get(a.id).created_at),7*86400000);
 const deadline=a.pendingExpiresAt;
 assert.equal(await authLib.currentBusinessAccount(),null);assert.equal((await state.GET(new Request('https://test.invalid/api/state'))).status,401);
@@ -63,11 +70,12 @@ assert.equal((await call(auth,{credential:unknownKey})).status,400);assert.equal
 assert.equal((await call(password,{currentPassword:'wrong',newPassword:'NewStudentPass26!'})).status,403);
 const oldToken=token;assert.equal((await call(password,{currentPassword:'StudentPass26!',newPassword:'NewStudentPass26!'})).status,200);const newToken=token;token=oldToken;assert.equal(await authLib.currentAccount(),null);token=newToken;
 
-const adminCredential=await google('test-admin','felixtey2016@gmail.com');assert.equal((await call(auth,{credential:adminCredential})).status,200);assert.equal((await call(setup,{username:'test.admin',password:'AdminPass26!'})).status,200);
+const adminCredential=await google('test-admin','felixtey2016@gmail.com');assert.equal((await call(auth,{credential:adminCredential,phone:'+6581234567'})).status,200);assert.equal((await call(setup,{username:'test.admin',password:'AdminPass26!'})).status,200);
 const adminToken=token;
 assert.equal((await call(action,{action:'activateAccount',userId:'new-google'},'/api/action')).status,200);
 let row=sqlite.prepare('SELECT * FROM accounts WHERE id=?').get('new-google');assert.ok(row.activated_at);assert.equal(row.pending_expires_at,null);
-await call(auth,{credential:await google('bound-student','bound@example.test')});await call(setup,{username:'bound.student',password:'StudentPass26!'});
+token=''; // A different browser is registering the new student.
+await call(auth,{credential:await google('bound-student','bound@example.test'),phone:'0123456790'});await call(setup,{username:'bound.student',password:'StudentPass26!'});
 sqlite.prepare('INSERT INTO students(name,name_key,active,created_at) VALUES (?,?,1,?)').run('Test Student','teststudent',now);token=adminToken;
 assert.equal((await call(action,{action:'bind',userId:'bound-student',role:'student',studentName:'Test Student'},'/api/action')).status,200);assert.ok(sqlite.prepare('SELECT activated_at FROM accounts WHERE id=?').get('bound-student').activated_at);
 
@@ -86,7 +94,7 @@ assert.equal(life.pendingExpired({role:'pending',activatedAt:now,pendingExpiresA
 pending('race','2000-01-01T00:00:00.000Z');const rawBatch=d1.batch;d1.batch=async items=>{sqlite.prepare('UPDATE accounts SET activated_at=? WHERE id=?').run(now,'race');return rawBatch(items);};
 result=await cleanup.POST(req({},'/api/pending-cleanup',{authorization:'Bearer isolated-cleanup-secret'}));assert.equal((await result.json()).deleted,0);assert.ok(sqlite.prepare('SELECT id FROM accounts WHERE id=?').get('race'));d1.batch=rawBatch;
 // Unique usernames and concurrent setup cannot create a second credential.
-token='';await call(auth,{credential:await google('other-google','other@example.test')});assert.equal((await call(setup,{username:'STUDENT.ONE',password:'StudentPass26!'})).status,409);
+token='';await call(auth,{credential:await google('other-google','other@example.test'),phone:'0123456791'});assert.equal((await call(setup,{username:'STUDENT.ONE',password:'StudentPass26!'})).status,409);
 assert.equal(sqlite.prepare('SELECT count(*) AS n FROM local_credentials WHERE account_id=?').get('other-google').n,0);
 globalThis.fetch=originalFetch;hooks.deregister();sqlite.close();
 console.log('PASS: verified Google signature; original IDs; username/email/password login; mandatory setup; Pending privacy; owner/admin activation; binding; immutable activation; 7-day expiry; legacy protection; guarded atomic cleanup; race; idempotence; username uniqueness; session invalidation. Isolated SQLite only.');

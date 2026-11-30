@@ -22,7 +22,8 @@ import '@/lib/finance-round2-i18n';
 import '@/lib/parents-i18n';
 
 import { groupFetch, setClientGroup } from "@/lib/group-client";
-import {readClientAuth,acceptClientAuth} from '@/lib/client-auth-read';
+import {readClientAuth,acceptClientAuth,submitClientAuth,SignupPhoneRequired,type GoogleLogin} from '@/lib/client-auth-read';
+import type {StudentContactInput} from '@/lib/student-contact';
 import {getPrivateReadSnapshot,installPrivateReadEvents,setPrivateReadIdentity,invalidatePrivateReads,subscribePrivateReadLifecycle} from '@/lib/private-read-lifecycle';
 import {PrivateReadInvalidatedError} from '@/lib/private-read-flight';
 import {useHomeSummary} from '@/lib/use-home-summary';
@@ -147,6 +148,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
     const authChange=useRef(onAuthChange);authChange.current=onAuthChange;
     useEffect(()=>{if(auth)authChange.current?.(auth);},[auth]);
     const [invitedGroup,setInvitedGroup]=useState("");
+    const [googleSignup,setGoogleSignup]=useState<GoogleLogin|null>(null);
     useEffect(()=>{const code=new URLSearchParams(location.search).get("group");if(code)void request(`/api/groups?code=${encodeURIComponent(code)}`).then(r=>setInvitedGroup(r.group.name)).catch(e=>setMessage(e.message));},[]);
     const [state, setState] = useState<State | null>(null);
     const [selectedMonth, setSelectedMonth] = useFilterPreference<string>("reporting-month", local(new Date().toISOString()).slice(0, 7), auth?.account?.id?`${auth.account.id}:${auth.account.groupId}`:undefined);
@@ -372,6 +374,21 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
         window.addEventListener("focus", foregroundCheck);
         return () => { active = false; window.clearInterval(timer); channel?.close(); if (channelRef.current === channel) channelRef.current = null; document.removeEventListener("visibilitychange", foregroundCheck); window.removeEventListener("focus", foregroundCheck); };
     }, [auth?.account?.id, auth?.account?.role, auth?.account?.requiresAccountSetup, auth?.account?.requiresStudentPhone, auth?.account?.mustChangePassword, auth?.account?.nameConfirmedAt, auth?.account?.adminPermissions, busy, refreshState]);
+    const signInGoogle=useCallback(async(body:GoogleLogin,contact?:StudentContactInput)=>{
+        setBusy(true);
+        setMessage('');
+        try {
+            const signedIn=await submitClientAuth({...body,...(contact?{phone:contact.phone,phoneKind:contact.kind}:{})});
+            setGoogleSignup(null);
+            setAuth(signedIn.account?signedIn:await readClientAuth());
+            showActionToast('success','登录成功');
+        } catch(error) {
+            if(error instanceof SignupPhoneRequired)setGoogleSignup(body);
+            else setMessage(alertActionFailure(error));
+        } finally {
+            setBusy(false);
+        }
+    },[]);
     useEffect(() => {
         if (!auth || auth.account || !auth.clientId || !googleButton.current)
             return;
@@ -379,20 +396,9 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
             const g = (window as GoogleWindow).google;
             if (!g || !googleButton.current)
                 return;
-            g.accounts.id.initialize({ client_id: auth.clientId, callback: async (x: {
-                    credential: string;
-                }) => { try {
-                    setBusy(true);
-                    const signedIn = await request("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({...x,groupCode:new URLSearchParams(location.search).get("group") || undefined}) });
-                    setAuth(signedIn.account ? signedIn : await request("/api/auth"));
-                     showActionToast("success", "登录成功");
-                }
-                catch (e) {
-                    setMessage(alertActionFailure(e));
-                }
-                finally {
-                    setBusy(false);
-                } } });
+            g.accounts.id.initialize({client_id:auth.clientId,callback:(x:{credential:string})=>{
+                void signInGoogle({...x,groupCode:new URLSearchParams(location.search).get('group')||undefined});
+            }});
             googleButton.current.innerHTML = "";
             g.accounts.id.renderButton(googleButton.current, { theme: "outline", size: "large", width: Math.max(200, Math.min(300, googleButton.current.clientWidth)), text: "signin_with", locale: language === "zh" ? "zh_CN" : "en" });
         };
@@ -410,7 +416,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
         }
         script.addEventListener("load", setup);
         return () => { script?.removeEventListener("load", setup); };
-    }, [auth, reload, language]);
+    }, [auth, reload, language, signInGoogle]);
     async function mutate(body: Record<string, unknown>) { const grant=adminMutationGrant(body);if(grant&&!canAdminAction(auth?.account,grant)){showActionToast("error","没有权限执行此操作");return false;} if (mutationInFlight.current) return false; mutationInFlight.current = true; try {
         setBusy(true);
         setMessage("");
@@ -521,7 +527,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
     if (!auth)
         return <main className="auth-loading"><LanguageSwitcher language={language} change={changeLanguage}/><PageState kind={message ? "error" : "loading"} title={message ? "页面加载失败" : "正在加载…"} description={message ? actionFailureMessage(new Error(message)) : undefined} action={message ? "重试" : undefined} onAction={() => { setMessage(""); void request("/api/auth").then(setAuth).catch(error => setMessage(actionFailureMessage(error))); }}/></main>;
     if (!auth.account)
-        return <LoginForm invitedGroup={invitedGroup} googleButton={googleButton} clientId={auth.clientId} login={localLogin} busy={busy} message={message} language={language} changeLanguage={changeLanguage}/>;
+        return <LoginForm invitedGroup={invitedGroup} googleButton={googleButton} clientId={auth.clientId} login={localLogin} busy={busy} message={message} language={language} changeLanguage={changeLanguage} registration={googleSignup?{submit:contact=>signInGoogle(googleSignup,contact),cancel:()=>{setGoogleSignup(null);setMessage('');}}:undefined}/>;
     const account = auth.account;
     if (account.mustChangePassword)
         return <PasswordChange name={account.name} change={changePassword} logout={logout} busy={busy} message={message} language={language} changeLanguage={changeLanguage}/>;

@@ -10,8 +10,9 @@ import {groupFetch,setClientGroup} from "@/lib/group-client";
 import {alertActionFailure,readApiJson,showActionToast} from "@/lib/action-feedback";
 import {LoginForm,AuthLanguageSwitcher} from "./login-form";
 import type {SchedulerAuth} from "./scheduler";
-import {readClientAuth,acceptClientAuth} from '@/lib/client-auth-read';
-import {installPrivateReadEvents,getPrivateReadSnapshot} from '@/lib/private-read-lifecycle';
+import {readClientAuth,submitClientAuth,SignupPhoneRequired,type GoogleLogin} from '@/lib/client-auth-read';
+import type {StudentContactInput} from '@/lib/student-contact';
+import {installPrivateReadEvents} from '@/lib/private-read-lifecycle';
 import {PrivateReadInvalidatedError} from '@/lib/private-read-flight';
 import {workspaceIdentityKey} from '@/lib/workspace-page-data';
 import type {Account} from '@/lib/workspace-client-types';
@@ -47,21 +48,12 @@ type GoogleWindow = Window & {google?:{accounts:{id:{
   initialize:(options:{client_id:string;callback:(value:{credential:string})=>void})=>void;
   renderButton:(element:HTMLElement,options:Record<string,unknown>)=>void;
 }}}};
-async function authRequest(body?:Record<string,unknown>,signal?:AbortSignal):Promise<SchedulerAuth>{
-  if(!body)return readClientAuth(signal);
-  const response=await groupFetch("/api/auth",{cache:"no-store",signal,...(body?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}:{})});
-  const responseEpoch=getPrivateReadSnapshot().authEpoch;
-  const value=await readApiJson<SchedulerAuth & {error?:string}>(response);
-  if(!response.ok)throw new Error(t(value?.error||"请求失败"));
-  if(!value||typeof value!=="object"||!("account" in value)||!("clientId" in value))throw new Error(t("服务器未返回有效响应，请稍后重试"));
-  if(!acceptClientAuth(value,responseEpoch))return readClientAuth(signal);
-  return value;
-}
 export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;quizPath?:string}={}){
   const [auth,setAuth]=useState<SchedulerAuth|null>(null);
   const [language,setLanguageState]=useState<Language>("zh"),[ready,setReady]=useState(false);
   const [message,setMessage]=useState(""),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
   const [invitedGroup,setInvitedGroup]=useState("");
+  const [googleSignup,setGoogleSignup]=useState<GoogleLogin|null>(null);
   const googleButton=useRef<HTMLDivElement>(null),inFlight=useRef(false),alive=useRef(true);
   const readLanguage=useCallback(()=>{
     const query=new URLSearchParams(window.location.search);
@@ -90,7 +82,7 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
   useEffect(()=>{const next=readLanguage();setLanguage(next);setLanguageState(next);setReady(true);},[readLanguage]);
   useEffect(()=>{
     const controller=new AbortController();setMessage("");
-    void authRequest(undefined,controller.signal).then(next=>{if(!controller.signal.aborted)acceptAuth(next);}).catch(error=>{if(!controller.signal.aborted&&!(error instanceof PrivateReadInvalidatedError))setMessage(alertActionFailure(error));});
+    void readClientAuth(controller.signal).then(next=>{if(!controller.signal.aborted)acceptAuth(next);}).catch(error=>{if(!controller.signal.aborted&&!(error instanceof PrivateReadInvalidatedError))setMessage(alertActionFailure(error));});
     return()=>controller.abort();
   },[retry,acceptAuth]);
   useEffect(()=>{
@@ -104,10 +96,17 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
     }).catch(error=>{if(!controller.signal.aborted)setMessage(alertActionFailure(error));});
     return()=>controller.abort();
   },[auth?.account,auth?.clientId]);
-  const signIn=useCallback(async(body:Record<string,unknown>)=>{
+  const signIn=useCallback(async(body:GoogleLogin | {username:string;password:string},contact?:StudentContactInput)=>{
     if(inFlight.current)return;inFlight.current=true;setBusy(true);setMessage("");
-    try{const result=await authRequest(body),next=result.account?result:await authRequest();if(alive.current){acceptAuth(next);showActionToast("success","登录成功");}}
-    catch(error){if(alive.current&&!(error instanceof PrivateReadInvalidatedError))setMessage(alertActionFailure(error));}
+    try{
+      const result=await submitClientAuth({...body,...(contact?{phone:contact.phone,phoneKind:contact.kind}:{})});
+      const next=result.account?result:await readClientAuth();
+      if(alive.current){setGoogleSignup(null);acceptAuth(next);showActionToast('success','登录成功');}
+    }catch(error){
+      if(!alive.current)return;
+      if(error instanceof SignupPhoneRequired && 'credential' in body)setGoogleSignup(body);
+      else if(!(error instanceof PrivateReadInvalidatedError))setMessage(alertActionFailure(error));
+    }
     finally{inFlight.current=false;if(alive.current)setBusy(false);}
   },[acceptAuth]);
   useEffect(()=>{
@@ -130,7 +129,7 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
     return <main className="auth-loading"><AuthLanguageSwitcher language={language} change={changeLanguage}/><p role="alert">{message}</p><button type="button" onClick={()=>setRetry(value=>value+1)}>{t("重试")}</button></main>;
   }
   if(quizNeedsLogin)return <WorkspaceStartup/>;
-  if(!auth.account||isTickLearnOnly)return <LoginForm googleButton={googleButton} clientId={auth.clientId} login={(username,password)=>signIn({username,password})} busy={busy} message={message||(isTickLearnOnly?(language==='zh'?'请使用补习账号登录 TickMinder。':'Sign in with your tuition account to use TickMinder.'):'')} language={language} changeLanguage={changeLanguage} invitedGroup={invitedGroup}/>;
+  if(!auth.account||isTickLearnOnly)return <LoginForm googleButton={googleButton} clientId={auth.clientId} login={(username,password)=>signIn({username,password})} busy={busy} message={message||(isTickLearnOnly?(language==='zh'?'请使用补习账号登录 TickMinder。':'Sign in with your tuition account to use TickMinder.'):'')} language={language} changeLanguage={changeLanguage} invitedGroup={invitedGroup} registration={googleSignup?{submit:contact=>signIn(googleSignup,contact),cancel:()=>{setGoogleSignup(null);setMessage('');}}:undefined}/>;
   if(quizDestination && quizAccountReady(auth.account))return <TikQuiz key={workspaceIdentityKey(auth.account)} initialPath={quizDestination} account={auth.account} language={language} changeLanguage={changeLanguage}/>;
   return <Workspace initialQuizId={initialQuizId} quizPath={quizDestination} initialAuth={auth} onAuthChange={acceptAuth}/>;
 }
