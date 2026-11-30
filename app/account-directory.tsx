@@ -1,5 +1,6 @@
 "use client";
 import { useAdminAction } from "./admin-permission-context";
+import { AccountContactNumber } from './account-contact-number';
 import { useFilterPreference } from "@/lib/filter-preferences";
 import { BulkDeleteTool } from "./bulk-delete";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
@@ -85,11 +86,11 @@ export function AccountDirectory({ users, actor, teachers, students, mutate, bus
         <div className="account-row-heading"><div className="directory-person-identity"><div className="people-name-line"><strong>{u.name}</strong>{(u.isOwner || u.isGroupChief) && <span className="account-authority-badge" data-authority={u.isOwner ? "owner" : "chief"}>{t(roleLabel(u))}</span>}</div>
           {u.teacherName && u.teacherName !== u.name && <small>{t("关联老师")} · {u.teacherName}</small>}{u.studentName && u.studentName !== u.name && <small>{t("关联学生")} · {u.studentName}</small>}
           {u.role === "parent" && canViewParents && !!u.parentChildren?.length && <small>{PR("linkedChildren")} · {u.parentChildren.join("、")}</small>}
+          <AccountContactNumber phone={u.contactPhone} kind={u.contactPhoneKind}/>
           {(u.disabledAt||(u.role==='pending'&&u.pendingExpiresAt))&&<small className="people-attention">{u.disabledAt?t("已停用账号"):t("待分配角色")}{u.pendingExpiresAt&&<> · {Date.parse(u.pendingExpiresAt)<=Date.now()?t("已到期"):`${t("剩余天数")} ${Math.ceil((Date.parse(u.pendingExpiresAt)-Date.now())/86400000)}`}</>}</small>}
         </div>{showsChildrenAction(u)?<Button type="button" disabled={busy} size="sm" variant="outline" className="account-quick-action" aria-label={PR("manageChildren")+' · '+u.name} onClick={() => setParentTarget(u)}>{PR("manageChildren")}</Button>:canEdit(u)?<Button type="button" disabled={busy} size="sm" variant="outline" className="account-quick-action" aria-label={(u.role==='pending'?(getLanguage()==='en'?'Complete account profile':'完善账号资料'):t("编辑"))+' · '+u.name} onClick={() => edit(u)}>{u.role==='pending'?(getLanguage()==='en'?'Complete profile':'完善资料'):t("编辑")}</Button>:null}</div>
         <details className="people-row-details"><summary aria-label={(getLanguage()==='en'?'Details & actions':'资料与操作')+' · '+u.name}>{getLanguage()==='en'?'Details & actions':'资料与操作'}</summary><div className="people-row-content"><div className="people-account-fields">
           <small>{u.username ? `${t("用户名")} · ${u.username}` : t("未设置密码登录")}</small><small>{u.email ? `Google · ${u.email}` : t("未连接 Google")}</small>
-          {u.role === "student" && u.contactPhone && <small>{getLanguage() === "en" ? (u.contactPhoneKind === "parent" ? "Parent contact" : "Student contact") : (u.contactPhoneKind === "parent" ? "家长联系号码" : "学生联系号码")} · <a href={"tel:" + u.contactPhone}>{u.contactPhone}</a></small>}
           <small>{t(u.disabledAt ? "已停用账号" : u.assignmentStatus === "PENDING_ASSIGNMENT" ? "待分配" : "已启用")}{u.pendingExpiresAt ? ` · ${Date.parse(u.pendingExpiresAt) <= Date.now() ? t("已到期") : `${t("剩余天数")} ${Math.ceil((Date.parse(u.pendingExpiresAt) - Date.now()) / 86400000)}`}` : u.role === "pending" && u.assignmentStatus !== "ACTIVE" ? ` · ${t("不纳入自动清理")}` : ""}</small>
           {actor.isOwner && u.isGroupChief && <small className="field-hint">{t("admin.chiefAccountProtected")}</small>}
         </div>

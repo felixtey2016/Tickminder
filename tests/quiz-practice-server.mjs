@@ -135,8 +135,8 @@ const RealDate=Date,clock=Date.parse(timedAttempt.deadlineAt)+1000;globalThis.Da
 // JSON prototype keys and invalid options never enter an attempt.
 assert.throws(()=>practice.checkedPracticeAnswers(c,JSON.parse('{"__proto__":{"text":"evil"}}')));assert.throws(()=>practice.checkedPracticeAnswers(c,{[choice.id]:{optionId:'missing'}}));assert.throws(()=>practice.checkedPracticeAnswers(c,{[choice.id]:{optionId:wrong,points:999}}));
 const learner={id:'ticklearn-fixture-001',role:'learner',name:'TickLearn Learner',email:'',groupId:null,teacherName:null,studentName:null,activationReason:'ticklearn_signup'};
-sqlite.prepare('INSERT INTO accounts(id,group_id,email,name,role,created_at,activation_reason) VALUES(?,NULL,?,?,?,?,?)')
- .run(learner.id,learner.email,learner.name,learner.role,now,learner.activationReason);
+sqlite.prepare('INSERT INTO accounts(id,group_id,email,name,role,created_at,activation_reason,contact_phone,contact_phone_kind,contact_phone_updated_at) VALUES(?,NULL,?,?,?,?,?,?,?,?)')
+ .run(learner.id,learner.email,learner.name,learner.role,now,learner.activationReason,'+60123456789','student',now);
 const sets=[];
 for(let index=0;index<21;index++){
  const set=op();
@@ -182,8 +182,15 @@ sqlite.prepare("UPDATE tuition_groups SET chief_admin_id=? WHERE id='next-genn-e
 const usersUrl='https://quiz.test/api/ticklearn/users';
 actor=learner;
 assert.equal((await adminUsers.GET(new Request(usersUrl))).status,403);
+actor={...tuition,groupId:other};
+assert.equal((await adminUsers.GET(new Request(usersUrl))).status,403,'other-group admins cannot read the TickLearn directory');
 actor=tuition;
-assert.equal((await adminUsers.GET(new Request(usersUrl))).status,200);
+const tickLearnDirectory=await adminUsers.GET(new Request(usersUrl));
+assert.equal(tickLearnDirectory.status,200);
+const listedLearners=(await tickLearnDirectory.json()).items;
+assert.deepEqual(listedLearners.map(({id,contactPhone,contactPhoneKind})=>({id,contactPhone,contactPhoneKind})),
+ [{id:learner.id,contactPhone:'+60123456789',contactPhoneKind:'student'}],
+ 'TickLearn contacts are returned only for accounts registered through TickLearn');
 const enroll=await adminUsers.POST(new Request(usersUrl,{method:'POST',headers:{origin:'https://quiz.test','content-type':'application/json'},
  body:JSON.stringify({id:learner.id,name:'TickLearn Learner',identityMode:'new',syllabusId:'spm',grade:'Form 4'})}));
 assert.equal(enroll.status,200,JSON.stringify(await enroll.json()));

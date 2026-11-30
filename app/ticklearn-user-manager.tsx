@@ -6,9 +6,11 @@ import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {groupFetch} from '@/lib/group-client';
 import {getLanguage} from '@/lib/i18n';
+import type {StudentContactKind} from '@/lib/student-contact';
+import {AccountContactNumber} from './account-contact-number';
 import {PersonIdentityFields,createPersonIdentityDraft,personIdentityPayload,personIdentityReady} from './person-identity-fields';
 
-type User={id:string;name:string;email:string|null;username:string|null;createdAt:string;studentName:string|null};
+type User={id:string;name:string;email:string|null;username:string|null;createdAt:string;studentName:string|null;contactPhone:string|null;contactPhoneKind:StudentContactKind|null};
 
 export default function TickLearnUserManager({students,canConvert,canCreateStudent,onChanged}: {
   students:string[];canConvert:boolean;canCreateStudent:boolean;onChanged?:()=>void;
@@ -81,7 +83,9 @@ export default function TickLearnUserManager({students,canConvert,canCreateStude
           <div aria-busy={busy}>
             {users.map(user=><article key={user.id} className="user-row directory-person-row">
               <div className="account-row-heading"><div className="directory-person-identity"><strong>{user.name}</strong>
-                <small>{user.email||user.username}</small><small>{user.studentName? (zh?'补习学生 · ':'Tuition student · ')+user.studentName:(zh?'免费方案':'Free plan')}</small></div>
+                <small>{user.email||user.username}</small>
+                <AccountContactNumber phone={user.contactPhone} kind={user.contactPhoneKind}/>
+                <small>{user.studentName? (zh?'补习学生 · ':'Tuition student · ')+user.studentName:(zh?'免费方案':'Free plan')}</small></div>
                 {canConvert&&!user.studentName&&<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>{
                   setTarget(user);setError('');setPerson(createPersonIdentityDraft(user.name,canCreateStudent?'new':'existing'));
                 }}>{zh?'转为补习学生':'Convert to student'}</Button>}</div>

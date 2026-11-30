@@ -72,6 +72,16 @@ const oldToken=token;assert.equal((await call(password,{currentPassword:'Student
 
 const adminCredential=await google('test-admin','felixtey2016@gmail.com');assert.equal((await call(auth,{credential:adminCredential,phone:'+6581234567'})).status,200);assert.equal((await call(setup,{username:'test.admin',password:'AdminPass26!'})).status,200);
 const adminToken=token;
+sqlite.prepare("INSERT INTO accounts(id,group_id,email,name,role,created_at,activation_reason,contact_phone,contact_phone_kind,contact_phone_updated_at) VALUES(?,NULL,?,?,'learner',?,'ticklearn_signup',?,'student',?)")
+ .run('ticklearn-phone-fixture','','TickLearn fixture',now,'+60123456780',now);
+const accountsResponse=await state.GET(new Request('https://test.invalid/api/state?scope=accounts'));
+assert.equal(accountsResponse.status,200);
+const directory=(await accountsResponse.json()).users;
+const pendingContact=directory.find(user=>user.id==='new-google');
+assert.equal(pendingContact.role,'pending');
+assert.equal(pendingContact.contactPhone,'+60123456789');
+assert.equal(pendingContact.contactPhoneKind,'parent');
+assert.equal(directory.some(user=>user.id==='ticklearn-phone-fixture'),false,'TickLearn learners stay outside the tuition account directory');
 assert.equal((await call(action,{action:'activateAccount',userId:'new-google'},'/api/action')).status,200);
 let row=sqlite.prepare('SELECT * FROM accounts WHERE id=?').get('new-google');assert.ok(row.activated_at);assert.equal(row.pending_expires_at,null);
 token=''; // A different browser is registering the new student.

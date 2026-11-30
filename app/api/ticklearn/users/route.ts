@@ -30,7 +30,8 @@ export async function GET(request:Request) {
     const db=guardedCoreDb(actor,['accounts.view']);
     const results=await db.batch([
       adminActorGuard(actor),
-      db.prepare(`SELECT a.id,a.name,g.email,c.username,a.created_at AS createdAt,a.student_name AS studentName
+      db.prepare(`SELECT a.id,a.name,g.email,c.username,a.created_at AS createdAt,a.student_name AS studentName,
+          a.contact_phone AS contactPhone,a.contact_phone_kind AS contactPhoneKind
         FROM accounts a LEFT JOIN local_credentials c ON c.account_id=a.id LEFT JOIN google_identities g ON g.account_id=a.id
         WHERE ((${freeAccount}) OR (a.role='student' AND a.group_id=? AND a.activation_reason=?))
           AND (?='' OR instr(lower(a.name || ' ' || coalesce(g.email,'') || ' ' || coalesce(c.username,'')),?)>0)
