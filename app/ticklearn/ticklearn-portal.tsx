@@ -234,8 +234,8 @@ export function TickLearnPortal({language, next, screen, name, dashboard, google
       </form>
       <span className="ticklearn-divider">{authSeparator[language]}</span>
       <div className="ticklearn-auth-options">
-        <a href={googleLink.href}>{googleLogin[language]}</a>
-        {!signup&&<a href={tickLearnEntryLink(tickLearnReturn(next,language),language,'www').href}>{minderLogin[language]}</a>}
+        <a href={googleLink.href}><img src="/brands/gmail.png" width={24} height={24} alt=""/><span>{googleLogin[language]}</span></a>
+        {!signup&&<a href={tickLearnEntryLink(tickLearnReturn(next,language),language,'www').href}><img src="/brands/tickminder-sign-in.svg" width={24} height={24} alt=""/><span>{minderLogin[language]}</span></a>}
       </div>
       </>}
       {!googleLinking&&<div className="ticklearn-portal-links">

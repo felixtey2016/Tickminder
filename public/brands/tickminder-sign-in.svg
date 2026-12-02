@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="58 65 406 406">
+<title>Tickminder logo</title>
+<path d="M418 82Q422 100 440 104Q422 108 418 126Q414 108 396 104Q414 100 418 82Z" fill="#FFE27A"/>
+<path d="M92 147Q94.6 157.4 105 160Q94.6 162.6 92 173Q89.4 162.6 79 160Q89.4 157.4 92 147Z" fill="#FFFFFF"/>
+<circle cx="66" cy="340" r="6" fill="#A592FF"/>
+<circle cx="452" cy="240" r="5" fill="#A592FF"/>
+<circle cx="132" cy="96" r="4" fill="#A592FF"/>
+<g fill="#4B38B5" stroke="#4B38B5" stroke-width="12" stroke-linejoin="round">
+<rect x="100" y="192" width="312" height="214" rx="96" stroke="none"/>
+<path transform="translate(0 14)" d="M150 350C152 398 136 428 110 442C150 446 194 430 228 384Z"/>
+</g>
+<g fill="#E4DDFF" stroke="#E4DDFF" stroke-width="12" stroke-linejoin="round">
+<rect x="100" y="178" width="312" height="214" rx="96" stroke="none"/>
+<path d="M150 350C152 398 136 428 110 442C150 446 194 430 228 384Z"/>
+</g>
+<g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round">
+<rect x="100" y="178" width="312" height="204" rx="96" stroke="none"/>
+<path transform="translate(0 -7)" d="M150 350C152 398 136 428 110 442C150 446 194 430 228 384Z"/>
+</g>
+<ellipse cx="200" cy="296" rx="16" ry="21" fill="#2B2063"/>
+<ellipse cx="312" cy="296" rx="16" ry="21" fill="#2B2063"/>
+<circle cx="195" cy="288" r="6.5" fill="#FFFFFF"/>
+<circle cx="307" cy="288" r="6.5" fill="#FFFFFF"/>
+<circle cx="206" cy="304" r="3" fill="#FFFFFF"/>
+<circle cx="318" cy="304" r="3" fill="#FFFFFF"/>
+<ellipse cx="158" cy="330" rx="19" ry="11" fill="#FFA3C0"/>
+<ellipse cx="354" cy="330" rx="19" ry="11" fill="#FFA3C0"/>
+<path d="M240 326Q256 344 272 326" fill="none" stroke="#2B2063" stroke-width="8" stroke-linecap="round"/>
+<g transform="rotate(-7 256 190)">
+<path d="M198 186V226Q256 256 314 226V186Z" fill="#2B2063"/>
+<path d="M256 124L364 168L256 212L148 168Z" fill="#3B2D93" stroke="#3B2D93" stroke-width="10" stroke-linejoin="round"/>
+<path d="M256 168L348 170" fill="none" stroke="#FFBE32" stroke-width="6" stroke-linecap="round"/>
+<circle cx="256" cy="168" r="9" fill="#FFBE32"/>
+</g>
+<path d="M345 159V224" fill="none" stroke="#FFBE32" stroke-width="6" stroke-linecap="round"/>
+<circle cx="345" cy="227" r="6" fill="#FFBE32"/>
+<path d="M337 232H353L357 259Q345 266 333 259Z" fill="#FFBE32" stroke="#FFBE32" stroke-width="4" stroke-linejoin="round"/>
+<path d="M341 240V257M349 240V257" fill="none" stroke="#E39A0F" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="398" cy="378" r="40" fill="#FFC83D" stroke="#FFFFFF" stroke-width="10"/>
+<path d="M378 379L392 393L420 360" fill="none" stroke="#2B2063" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
