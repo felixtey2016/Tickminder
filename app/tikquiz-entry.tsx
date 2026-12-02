@@ -177,6 +177,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
     if (section === 'new' || section === 'edit' || section === 'preview' || section === 'import' || section === 'compose') {
       if (!catalogue || (section !== 'preview' && !author)) return unavailable;
       return <AuthorPage key={routeKey} section={section} id={route.id} language={language} bank={url.searchParams.get('bank') === '1'}
+        workedImport={section === 'import' && url.searchParams.get('worked') === '1'}
         onClose={() => returnToList(tikQuizPath('bank'))}
         onSave={() => go(tikQuizPath('bank'), {replace: true})}
         onEdit={id => go(tikQuizPath('edit', id), {replace: true, returnTo: location.returnTo})}/>;

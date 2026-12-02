@@ -5,8 +5,9 @@ import {zipSync,unzipSync,strToU8} from 'fflate';
 import {createFixtureLoader} from './fixture-loader.mjs';
 
 globalThis.fetch=async()=>{throw Error('Network forbidden in Quiz import guide tests');};
-const load=createFixtureLoader({runtimeUrl:'data:text/javascript,export {}',environmentUrl:'data:text/javascript,export const env={};'});
-const {importQuizZip,parseQuestionText,QuizImportError}=(await load('lib/quiz-import.ts')).module;
+const load=createFixtureLoader({runtimeUrl:'data:text/javascript,export {}',environmentUrl:'data:text/javascript,export const env={};',transform:(file,code)=>file==='app/quiz-drafts.ts'?code.replace("import('@/lib/quiz-import')",()=> 'import('+JSON.stringify(quizImport.url)+')'):code});
+const quizImport=await load('lib/quiz-import.ts');
+const {importQuizZip,parseQuestionText,QuizImportError}=quizImport.module;
 const {checkQuiz,quizQuestionLanguages,quizReadText}=(await load('lib/quiz.ts')).module;
 const asset=new URL('../public/downloads/',import.meta.url);
 const promptBytes=fs.readFileSync(new URL('tickminder-quiz-ai-prompt.txt',asset));
@@ -139,6 +140,20 @@ await verify('an enclosing project folder is not accepted as root questions.txt'
 await verify('unsafe path archives are rejected',()=>assert.rejects(()=>importQuizZip(zipSync({'questions.txt':strToU8(example),'../extra.txt':strToU8('not a question')}),'unsafe.zip'),QuizImportError));
 await verify('JSON-only archives are rejected rather than advertised as importable',()=>assert.rejects(()=>importQuizZip(zipSync({'questions.json':strToU8('[]')}),'wrong-format.zip'),QuizImportError));
 await verify('non UTF-8 question bytes are rejected',()=>assert.rejects(()=>importQuizZip(zipSync({'questions.txt':new Uint8Array([0xff,0xfe,0xff])}),'encoding.zip'),QuizImportError));
+const workedPrompt=decode(fs.readFileSync(new URL('ticklearn-worked-quiz-ai-prompt.txt',asset)));
+const workedExample=workedPrompt.match(/--- BEGIN EXACT questions\.txt EXAMPLE ---\n([\s\S]*?)\n--- END EXACT questions\.txt EXAMPLE ---/)?.[1];
+await verify('worked solutions prompt example produces an ungraded private draft',async()=>{
+ assert(workedExample);
+ const {importedQuizDraft}=(await load('app/quiz-drafts.ts')).module;
+ const zip=new File([zipSync({'questions.txt':strToU8(workedExample)})],'worked-example.zip');
+ const draft=await importedQuizDraft(zip,true);
+ assert.equal(draft.content.mode,'worked_solution');
+ assert.equal(draft.visibility,'private');
+ assert.equal(draft.content.questions.length,1);
+ assert.equal(draft.content.questions[0].points,0);
+ assert.match(draft.keys[0].explanation,/检验：/);
+ await assert.rejects(()=>importedQuizDraft(new File([sampleBytes],'graded-example.zip'),true),/quiz\.workedImportMode/);
+});
 const guide=decode(fs.readFileSync(new URL('../docs/QUIZ_BUILDER.md',import.meta.url))),guideSection=guide.split('## ZIP import contract\n')[1]?.split('## Future bank preparation:')[0];
 check('repository tutorial and download links use the same validated canonical example',()=>{
  assert(guideSection.includes(example));

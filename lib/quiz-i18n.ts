@@ -4,6 +4,8 @@ const pairs:Record<string,[string,string]>={
  'quiz.confirmType':['确认更换','Change type'],
  'quiz.numericGrading':['数值自动评分','Numeric automatic grading'],
  'quiz.noWorked':['暂无已公开的主观题讲解','No published worked solutions'],
+ 'quiz.workedImport':['导入主观题 ZIP','Import worked solutions ZIP'],
+ 'quiz.workedImportMode':['这是选择题 ZIP。主观题 ZIP 的 [QUIZ] 区块须包含「模式：主观题讲解」。请下载主观题模板。','This is a graded Quiz ZIP. The [QUIZ] header of a worked solutions ZIP needs 模式：主观题讲解. Download the worked solutions template.'],
  'quiz.workedMode':['主观题讲解','Worked solutions'],
  'quiz.workedOpen':['查看题目与解法','View questions and solutions'],
  'quiz.workedOnly':['主观题讲解不能作为计分测验。','Worked solutions cannot be used as a graded quiz.'],

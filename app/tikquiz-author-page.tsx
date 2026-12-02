@@ -15,10 +15,11 @@ const Preview = lazy(() => import('@/components/quiz-player'));
 const Import = lazy(() => import('./quiz-import-dialog'));
 const Compose = lazy(() => import('./quiz-compose-dialog'));
 
-export default function TikQuizAuthorPage({section, id, bank, language, onClose, onSave, onEdit}: {
+export default function TikQuizAuthorPage({section, id, bank, workedImport, language, onClose, onSave, onEdit}: {
   section: 'new' | 'edit' | 'preview' | 'import' | 'compose';
   id?: string;
   bank: boolean;
+  workedImport: boolean;
   language: Language;
   onClose: () => void;
   onSave: () => void;
@@ -74,7 +75,7 @@ export default function TikQuizAuthorPage({section, id, bank, language, onClose,
           else if (section !== 'edit') onEdit(saved.id);
         }}/>
       : section === 'import'
-        ? <Import language={language} presentation="page" onClose={onClose} onImport={async file => { setDraft(await importedQuizDraft(file)); return true; }}/>
+        ? <Import language={language} worked={workedImport} presentation="page" onClose={onClose} onImport={async file => { setDraft(await importedQuizDraft(file, workedImport)); return true; }}/>
         : section === 'compose'
           ? <Compose onClose={onClose} onCreated={onEdit} presentation="page"/>
           : loading}

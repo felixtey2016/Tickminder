@@ -6,7 +6,7 @@ import {alertActionFailure} from '@/lib/action-feedback';
 import {t,type Language} from '@/lib/i18n';
 import './quiz-editor-wave3.css';
 
-export default function QuizImportDialog({language,disabled=false,onImport,onClose,presentation='dialog'}:{language:Language;disabled?:boolean;onImport:(file:File)=>Promise<boolean>;onClose:()=>void;presentation?:'page'|'dialog'}){
+export default function QuizImportDialog({language,worked=false,disabled=false,onImport,onClose,presentation='dialog'}:{language:Language;worked?:boolean;disabled?:boolean;onImport:(file:File)=>Promise<boolean>;onClose:()=>void;presentation?:'page'|'dialog'}){
  const page=presentation==='page',Title=page?'h1':DialogTitle,Description=page?'p':DialogDescription;
  const input=useRef<HTMLInputElement>(null),dragDepth=useRef(0),inFlight=useRef(false);
  const [busy,setBusy]=useState(false),[dragging,setDragging]=useState(false),[error,setError]=useState(''),[errorDetails,setErrorDetails]=useState('');
@@ -29,9 +29,11 @@ export default function QuizImportDialog({language,disabled=false,onImport,onClo
  function dragOver(event:DragEvent<HTMLButtonElement>){if(!filesDrag(event))return;event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect=working?'none':'copy';}
  function dragLeave(event:DragEvent<HTMLButtonElement>){if(!dragDepth.current)return;event.preventDefault();event.stopPropagation();dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false);}
  function drop(event:DragEvent<HTMLButtonElement>){if(!filesDrag(event))return;event.preventDefault();event.stopPropagation();resetDrag();void importFiles(Array.from(event.dataTransfer.files));}
+ const promptFile=worked?'ticklearn-worked-quiz-ai-prompt.txt':'tickminder-quiz-ai-prompt.txt';
+ const exampleFile=worked?'ticklearn-worked-quiz-example.zip':'tickminder-quiz-example.zip';
  const body=<>
-  <Title>{t('quiz.import')}</Title>
-  <Description>{text('主观题讲解 ZIP 导入后先预览，保存为草稿，可在共享设置公开。','Worked-solution ZIPs open in preview and save as drafts. Publish later in Sharing.')}</Description>
+  <Title>{t(worked?'quiz.workedImport':'quiz.import')}</Title>
+  <Description>{worked?text('导入后可预览题目、图片和解法。保存草稿后，可在共享设置中公开。','Preview questions, images, and solutions after import. Save the draft, then publish it in Sharing.'):text('导入后可检查测验题目、选项和答案。','Review questions, choices, and answers after import.')}</Description>
   <input ref={input} data-testid="quiz-import-file" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden disabled={working} onChange={event=>{const files=Array.from(event.currentTarget.files||[]);event.currentTarget.value='';if(files.length)void importFiles(files);}}/>
   <button type="button" className={'quiz-import-dropzone'+(dragging?' is-dragging':'')} data-testid="quiz-import-dropzone" disabled={working} onClick={()=>input.current?.click()} onDragEnter={dragEnter} onDragOver={dragOver} onDragLeave={dragLeave} onDragEnd={resetDrag} onDrop={drop}>
    {working?<Loader2 size={28} className="quiz-import-spinner" aria-hidden="true"/>:<Upload size={28} aria-hidden="true"/>}<strong>{working?t('quiz.importing'):text('选择 ZIP 文件','Choose ZIP file')}</strong><span>{text('也可将文件拖到这里','Or drag and drop it here')}</span><small>ZIP · 20 MB max · {text('一次一个文件','One file at a time')}</small>
@@ -39,14 +41,18 @@ export default function QuizImportDialog({language,disabled=false,onImport,onClo
   {working&&<p className="quiz-import-status" role="status">{t('quiz.importing')}</p>}
   {error&&<div className="quiz-import-error" data-testid="quiz-import-error" role="alert"><p>{error}</p>{errorDetails&&<details data-testid="quiz-import-error-details"><summary>{text('查看全部问题','View all issues')}</summary><pre>{errorDetails}</pre></details>}</div>}
   <details className="quiz-import-tutorial" data-testid="quiz-import-tutorial"><summary><BookOpen size={17} aria-hidden="true"/>{text('教学','Tutorial')}<ChevronDown size={16} aria-hidden="true"/></summary><div>
-   <ol>
+   {worked?<ol>
+    <li>{text('下载主观题讲解 AI 提示词，交给 AI，并提供年级、课程体系、科目、主题、题目语言和题数。','Download the worked solutions AI prompt and give it to your AI with the grade, curriculum, subject, topic, languages and question count.')}</li>
+    <li>{text('ZIP 根目录放 questions.txt，首段 [QUIZ] 加上「模式：主观题讲解」。每题填写题干或题目图片，并提供完整解题步骤或解法图片。','Put questions.txt at the ZIP root and add 模式：主观题讲解 in [QUIZ]. Include a text or image prompt and a detailed solution or solution image for every question.')}</li>
+    <li>{text('导入 ZIP，预览题目和解法后保存草稿。确认后可在共享设置中公开。','Import the ZIP, preview the questions and solutions, and save the draft. Publish it in Sharing when ready.')}</li>
+   </ol>:<ol>
     <li>{text('把提示词给 AI，注明年级、课程体系（如 SPM 或 IGCSE）、科目、主题和题目语言。有参考资料也可以一并提供。','Give your AI the prompt, grade, curriculum (such as SPM or IGCSE), subject, topic and question languages. Reference material is optional.')}</li>
     <li>{text('可选华文、英文、马来文，或明确指定多种，例如「英文和马来文」。资料缺漏时，AI 应先提问。','Choose Chinese, English, Malay, or an explicit combination such as English and Malay. The AI should ask for any missing details first.')}</li>
     <li>{text('原创题需要图表或示意图时，可以让 AI 生成。检查图中的标注、数值和单位是否与题目及答案一致。','For original questions, the AI can generate diagrams or charts where needed. Check that the labels, values and units match the question and answer.')}</li>
-    <li>{text('导入 ZIP 后，检查自动带入的分类、各语言题目和答案，再保存草稿。主观题讲解用「模式：主观题讲解」，每题需有解题步骤或解法图片。','Review the draft before saving. Use the worked-solutions mode in the template and include steps or a solution image for each question.')}</li>
-   </ol>
+    <li>{text('导入 ZIP 后，检查自动带入的分类、各语言题目和答案，再保存草稿。','Review the imported categories, questions and answers before saving.')}</li>
+   </ol>}
    <pre aria-label={text('ZIP 文件结构','ZIP structure')}>questions.txt{'\n'}images/  ({text('选填','optional')})</pre>
-   <div className="quiz-import-downloads"><a href="/downloads/tickminder-quiz-ai-prompt.txt" download data-testid="quiz-import-prompt-download"><Download size={16} aria-hidden="true"/>{text('下载 AI 提示词','Download AI prompt')}</a><a href="/downloads/tickminder-quiz-example.zip" download data-testid="quiz-import-sample-download"><Download size={16} aria-hidden="true"/>{text('选择题示例 ZIP','Multiple-choice example ZIP')}</a><a href="/downloads/ticklearn-worked-quiz-example.zip" download><Download size={16} aria-hidden="true"/>{text('主观题讲解示例 ZIP','Worked solutions example ZIP')}</a></div>
+   <div className="quiz-import-downloads"><a href={'/downloads/'+promptFile} download data-testid="quiz-import-prompt-download"><Download size={16} aria-hidden="true"/>{worked?text('下载主观题讲解 AI 提示词','Download worked solutions AI prompt'):text('下载 AI 提示词','Download AI prompt')}</a><a href={'/downloads/'+exampleFile} download data-testid="quiz-import-sample-download"><Download size={16} aria-hidden="true"/>{worked?text('主观题讲解示例 ZIP','Worked solutions example ZIP'):text('选择题示例 ZIP','Multiple-choice example ZIP')}</a></div>
   </div></details>
  </>;
  if(page)return <section className="quiz-import-dialog tikquiz-form-page" data-testid="quiz-import-dialog"><button type="button" className="tikquiz-form-back" disabled={working} onClick={onClose}>{t('quiz.back')}</button>{body}</section>;
