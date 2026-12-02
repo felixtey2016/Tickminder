@@ -42,8 +42,8 @@ export default function QuizImportDialog({language,worked=false,disabled=false,o
   {error&&<div className="quiz-import-error" data-testid="quiz-import-error" role="alert"><p>{error}</p>{errorDetails&&<details data-testid="quiz-import-error-details"><summary>{text('查看全部问题','View all issues')}</summary><pre>{errorDetails}</pre></details>}</div>}
   <details className="quiz-import-tutorial" data-testid="quiz-import-tutorial"><summary><BookOpen size={17} aria-hidden="true"/>{text('教学','Tutorial')}<ChevronDown size={16} aria-hidden="true"/></summary><div>
    {worked?<ol>
-    <li>{text('下载主观题讲解 AI 提示词，交给 AI，并提供年级、课程体系、科目、主题、题目语言和题数。','Download the worked solutions AI prompt and give it to your AI with the grade, curriculum, subject, topic, languages and question count.')}</li>
-    <li>{text('ZIP 根目录放 questions.txt，首段 [QUIZ] 加上「模式：主观题讲解」。每题填写题干或题目图片，并提供完整解题步骤或解法图片。','Put questions.txt at the ZIP root and add 模式：主观题讲解 in [QUIZ]. Include a text or image prompt and a detailed solution or solution image for every question.')}</li>
+    <li>{text('下载主观题 AI 提示词，交给 AI，并提供年级、课程体系、科目、主题、题目语言和题数。','Download the Subjective Questions AI prompt and give it to your AI with the grade, curriculum, subject, topic, languages and question count.')}</li>
+    <li>{text('ZIP 根目录放 questions.txt，首段 [QUIZ] 加上「模式：主观题」。每题填写题干或题目图片，并提供完整解题步骤或解法图片。','Put questions.txt at the ZIP root and add 模式：主观题 in [QUIZ]. Include a text or image prompt and a detailed solution or solution image for every question.')}</li>
     <li>{text('导入 ZIP，预览题目和解法后保存草稿。确认后可在共享设置中公开。','Import the ZIP, preview the questions and solutions, and save the draft. Publish it in Sharing when ready.')}</li>
    </ol>:<ol>
     <li>{text('把提示词给 AI，注明年级、课程体系（如 SPM 或 IGCSE）、科目、主题和题目语言。有参考资料也可以一并提供。','Give your AI the prompt, grade, curriculum (such as SPM or IGCSE), subject, topic and question languages. Reference material is optional.')}</li>
@@ -52,7 +52,7 @@ export default function QuizImportDialog({language,worked=false,disabled=false,o
     <li>{text('导入 ZIP 后，检查自动带入的分类、各语言题目和答案，再保存草稿。','Review the imported categories, questions and answers before saving.')}</li>
    </ol>}
    <pre aria-label={text('ZIP 文件结构','ZIP structure')}>questions.txt{'\n'}images/  ({text('选填','optional')})</pre>
-   <div className="quiz-import-downloads"><a href={'/downloads/'+promptFile} download data-testid="quiz-import-prompt-download"><Download size={16} aria-hidden="true"/>{worked?text('下载主观题讲解 AI 提示词','Download worked solutions AI prompt'):text('下载 AI 提示词','Download AI prompt')}</a><a href={'/downloads/'+exampleFile} download data-testid="quiz-import-sample-download"><Download size={16} aria-hidden="true"/>{worked?text('主观题讲解示例 ZIP','Worked solutions example ZIP'):text('选择题示例 ZIP','Multiple-choice example ZIP')}</a></div>
+   <div className="quiz-import-downloads"><a href={'/downloads/'+promptFile} download data-testid="quiz-import-prompt-download"><Download size={16} aria-hidden="true"/>{worked?text('下载主观题 AI 提示词','Download Subjective Questions AI prompt'):text('下载 AI 提示词','Download AI prompt')}</a><a href={'/downloads/'+exampleFile} download data-testid="quiz-import-sample-download"><Download size={16} aria-hidden="true"/>{worked?text('主观题示例 ZIP','Subjective Questions example ZIP'):text('选择题示例 ZIP','Multiple-choice example ZIP')}</a></div>
   </div></details>
  </>;
  if(page)return <section className="quiz-import-dialog tikquiz-form-page" data-testid="quiz-import-dialog"><button type="button" className="tikquiz-form-back" disabled={working} onClick={onClose}>{t('quiz.back')}</button>{body}</section>;

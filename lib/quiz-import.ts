@@ -36,8 +36,9 @@ function readQuizHeader(source:string,content:QuizContent):QuizLanguage[]|null{
  }
  for(const label of ['课程体系','科目','年级','题目语言'])if(!fields.get(label))issues.push('[QUIZ]: missing '+label);
  const mode=fields.get('模式');
- if(mode&&mode!=='主观题讲解')issues.push('[QUIZ]: 模式 must be 主观题讲解 or be omitted');
- if(mode==='主观题讲解')content.mode='worked_solution';
+ const subjective=mode==='主观题'||mode==='主观题讲解';
+ if(mode&&!subjective)issues.push('[QUIZ]: 模式 must be 主观题 or be omitted');
+ if(subjective)content.mode='worked_solution';
  const chapterCode=fields.get('章节编号')||'',chapterTitle=fields.get('章节名称')||'';
  if(chapterCode||chapterTitle){
   if(!/^[1-9]\d{0,2}$/.test(chapterCode)||!chapterTitle)issues.push('[QUIZ]: provide both a numeric 章节编号 and a 章节名称');
@@ -141,7 +142,7 @@ export function parseQuestionText(source:string,files:Map<string,Uint8Array>){
    const solutionImage=image(solutionImageLabel);
    if(solutionImage)q.solutionImageId=solutionImage;
    if(!get(solutionLabel).trim()&&!solutionImage)issues.push(question+': add 解题步骤 or 解法图片入口');
-   if(get('标准答案')||get('选项合图入口')||textLabels.some(label=>label.startsWith('选项')&&get(label))||Array.from('ABCD',letter=>get('选项 '+letter+' 图片入口')).some(Boolean))issues.push(question+': 主观题讲解 does not use MCQ options or 标准答案');
+   if(get('标准答案')||get('选项合图入口')||textLabels.some(label=>label.startsWith('选项')&&get(label))||Array.from('ABCD',letter=>get('选项 '+letter+' 图片入口')).some(Boolean))issues.push(question+': 主观题 does not use MCQ options or 标准答案');
   }else{
   q.options=q.options.map((option,index)=>{
    const label='选项 '+String.fromCharCode(65+index),imageId=image(label+' 图片入口');

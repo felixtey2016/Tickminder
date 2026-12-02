@@ -63,11 +63,11 @@ questions.txt
 images/                 (optional; referenced PNG/JPG/WebP only)
 ```
 
-### Worked solutions ZIPs
+### Subjective Questions ZIPs
 
-Use the same import entry and put `模式：主观题讲解` in the `[QUIZ]` header. Each block needs a unique `题目编码`, a prompt or a question image, and `解题步骤` or `解法图片入口`. Use the existing language-specific prompt fields, or use `题干` for a single-language set. Optional `章节编号` and `章节名称` classify the whole set. Solution images go in the same `images/` folder as question images.
+Open Subjective Questions, choose Import subjective questions ZIP, and put `模式：主观题` in the `[QUIZ]` header. Each block needs a unique `题目编码`, a prompt or a question image, and `解题步骤` or `解法图片入口`. Use the existing language-specific prompt fields, or use `题干` for a single-language set. Optional `章节编号` and `章节名称` classify the whole set. Solution images go in the same `images/` folder as question images.
 
-[Download the worked solutions example ZIP](/downloads/ticklearn-worked-quiz-example.zip). The import opens a local preview before it sends any pictures. Save creates a private Quiz draft. Use Sharing to publish it after review. Students open each solution below its question. Reading does not create an attempt or a score.
+[Download the Subjective Questions example ZIP](/downloads/ticklearn-worked-quiz-example.zip). The import opens a local preview before it sends any pictures. Save creates a private Quiz draft. Use Sharing to publish it after review. Students open each solution below its question. Reading does not create an attempt or a score.
 
 Start with one `[QUIZ]` block for the whole ZIP. Repeat the question block with distinct question and source IDs.
 

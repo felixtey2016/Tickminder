@@ -148,6 +148,8 @@ await verify('worked solutions prompt example produces an ungraded private draft
  const zip=new File([zipSync({'questions.txt':strToU8(workedExample)})],'worked-example.zip');
  const draft=await importedQuizDraft(zip,true);
  assert.equal(draft.content.mode,'worked_solution');
+ const legacySubjective=await importedQuizDraft(new File([zipSync({'questions.txt':strToU8(workedExample.replace('模式：主观题','模式：主观题讲解'))})],'legacy-subjective.zip'),true);
+ assert.equal(legacySubjective.content.mode,'worked_solution');
  assert.equal(draft.visibility,'private');
  assert.equal(draft.content.questions.length,1);
  assert.equal(draft.content.questions[0].points,0);

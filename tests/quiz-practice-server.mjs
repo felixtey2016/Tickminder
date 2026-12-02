@@ -180,8 +180,8 @@ assert.equal((await images.GET(new Request('https://quiz.test/api/quiz-images?id
 assert.equal((await post({action:'start',quizId:workedId,operationId:op()},learner)).data.error,'quiz.workedOnly');
 assert.equal((await post({action:'assign',id:op(),quizId:workedId,operationId:op()},teacher)).data.error,'quiz.workedOnly');
 assert.equal(sqlite.prepare('SELECT count(*) AS n FROM quiz_practice_attempts WHERE quiz_id=?').get(workedId).n,0);
-assert((await catalogGet('?bank=1&search=Worked%20Solutions%20Sample',learner)).data.items.some(q=>q.id===workedId&&q.mode==='worked_solution'&&q.totalScore===0));
-assert(!(await catalogGet('?bank=1&graded=1&search=Worked%20Solutions%20Sample',learner)).data.items.some(q=>q.id===workedId));
+assert((await catalogGet('?bank=1&search=Subjective%20Questions%20Sample',learner)).data.items.some(q=>q.id===workedId&&q.mode==='worked_solution'&&q.totalScore===0));
+assert(!(await catalogGet('?bank=1&graded=1&search=Subjective%20Questions%20Sample',learner)).data.items.some(q=>q.id===workedId));
 sqlite.prepare('UPDATE quizzes SET created_at=? WHERE id=?').run('2099-01-01T00:00:00.000Z',workedId);
 console.log('Worked solutions: ZIP, image access, private draft, reader listing and no graded attempts passed.');
 
