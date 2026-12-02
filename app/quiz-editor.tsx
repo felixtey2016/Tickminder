@@ -185,7 +185,10 @@ export default function QuizEditor({initial,onBack,onSaved}:{initial:LocalQuiz;o
  }
  function openPreview(){
   if(operationActive.current)return;
-  if(worked){setError('');setPreview({content:copy(draft.content),solutions:copy(draft.keys)});return;}
+  if(worked){
+   if(!draft.content.questions.length){setError('quiz.questionCount');return;}
+   setError('');setPreview({content:copy(draft.content),solutions:copy(draft.keys)});return;
+  }
   if(!draft.revision||!savedContent.current){setError('quiz.saveFirst');return;}
   setError('');setPreview({content:copy(savedContent.current)});
  }
@@ -283,7 +286,7 @@ export default function QuizEditor({initial,onBack,onSaved}:{initial:LocalQuiz;o
   </article>:<div className="quiz-question-card quiz-question-empty"><p>{t('quiz.createFirst')}</p></div>}</div>
   </section>
   {mayShare&&<section className="quiz-editor-section" role="tabpanel" id={sectionId+'-panel-sharing'} aria-labelledby={sectionId+'-tab-sharing'} hidden={section!=='sharing'}><QuizPublicationPanel key={draft.id} id={draft.id} revision={draft.revision} visibility={draft.visibility} sharedRevision={draft.sharedRevision} disabled={Boolean(busy)||(dirty&&!mayEdit)} savesQuestions={dirty||!draft.revision} onChange={setSharingPlan}/></section>}
-  <footer className="quiz-editor-footer"><div className="quiz-editor-footer-summary"><span>{t('quiz.questions')} {draft.content.questions.length}{!worked&&<> · {t('quiz.total')} {total}</>}</span><small>{worked?text('可先预览草稿，再保存或公开。','Preview the draft before saving or sharing.'):text('预览使用已保存版本','Preview uses the saved version')}</small></div><div className="quiz-editor-tools"><Button type="button" variant="outline" disabled={Boolean(busy)||!worked&&!draft.revision} onClick={()=>void openPreview()}><Eye size={17}/>{worked?text('主观题预览','Preview worked solutions'):text('作答预览','Preview')}</Button>{(mayEdit||mayShare)&&<Button type="button" disabled={Boolean(busy)||!dirty&&!applySharing||dirty&&!mayEdit||applySharing&&!sharingPlan?.ready} onClick={()=>void save()}><Save size={17}/>{t(busy==='save'?'quiz.saving':'quiz.save')}</Button>}</div></footer>
+  <footer className="quiz-editor-footer"><div className="quiz-editor-footer-summary"><span>{t('quiz.questions')} {draft.content.questions.length}{!worked&&<> · {t('quiz.total')} {total}</>}</span><small>{worked?text('可先预览草稿，再保存或公开。','Preview the draft before saving or sharing.'):text('预览使用已保存版本','Preview uses the saved version')}</small></div><div className="quiz-editor-tools"><Button type="button" variant="outline" disabled={Boolean(busy)||(worked?!draft.content.questions.length:!draft.revision)} onClick={()=>void openPreview()}><Eye size={17}/>{worked?text('主观题预览','Preview worked solutions'):text('作答预览','Preview')}</Button>{(mayEdit||mayShare)&&<Button type="button" disabled={Boolean(busy)||!dirty&&!applySharing||dirty&&!mayEdit||applySharing&&!sharingPlan?.ready} onClick={()=>void save()}><Save size={17}/>{t(busy==='save'?'quiz.saving':'quiz.save')}</Button>}</div></footer>
   {confirmation&&<Dialog open onOpenChange={open=>{if(!open)setConfirmation(null);}}><DialogContent className="quiz-confirm-dialog" overlayClassName="content-edit-overlay" onOpenAutoFocus={()=>{confirmationOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;}} onCloseAutoFocus={event=>{if(confirmationOpener.current?.isConnected){event.preventDefault();confirmationOpener.current.focus();}}}><DialogTitle>{confirmation.title}</DialogTitle><DialogDescription>{confirmation.description}</DialogDescription><div className="quiz-editor-tools"><Button type="button" variant="outline" onClick={()=>setConfirmation(null)}>{t('quiz.cancel')}</Button><Button type="button" onClick={()=>{const action=confirmation.run;setConfirmation(null);action();}}>{confirmation.accept}</Button></div></DialogContent></Dialog>}
   {preview&&<QuizPlayer content={preview.content} solutions={preview.solutions} source={worked?source:undefined} creator={draft.creator} onClose={()=>setPreview(null)}/>}
  </section>;
