@@ -41,7 +41,8 @@ export async function GET(request:Request){try{
  let where=bank||manage?`((${own}) OR ${shared})`:`(${own})`;where+=' AND q.deleted_at IS NULL AND ('+permission.sql+')';values.push(...permission.args);
  if(bankKind){where+=" AND COALESCE(json_extract(v.content_json,'$.bankKind'),'creator')=?";values.push(bankKind);}
  // Every projection, filter and aggregate uses the explicitly shared version.
- if(url.searchParams.get('graded')==='1')where+=" AND json_extract(v.content_json,'$.mode') IS NULL";
+ if(url.searchParams.get('worked')==='1')where+=" AND json_extract(v.content_json,'$.mode')='worked_solution'";
+ else if(url.searchParams.get('graded')==='1')where+=" AND json_extract(v.content_json,'$.mode') IS NULL";
  const from=`FROM quizzes q JOIN (SELECT ? AS account_id,? AS group_id,? AS is_author) viewer JOIN quiz_versions v ON v.quiz_id=q.id AND v.group_id=q.group_id AND v.revision=CASE WHEN ${own} THEN q.revision ELSE q.shared_revision END JOIN accounts a ON a.id=q.owner_id JOIN tuition_groups g ON g.id=q.group_id AND g.active=1`;
  if(search){where+=" AND (instr(lower(json_extract(v.content_json,'$.title')),lower(?))>0 OR instr(lower(json_extract(v.content_json,'$.subject')),lower(?))>0 OR instr(lower(json_extract(v.content_json,'$.topic')),lower(?))>0)";values.push(search,search,search);}
  if(syllabusInput==='__unclassified__'){where+=" AND trim(coalesce(json_extract(v.content_json,'$.exam'),''))=''";}

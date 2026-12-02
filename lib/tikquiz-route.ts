@@ -1,6 +1,6 @@
 import {quizLinkIdFromPath, validQuizLinkId} from './quiz-link';
 
-const sections = ['bank', 'mine', 'assigned', 'history', 'manage', 'moderation', 'new', 'import', 'compose'] as const;
+const sections = ['bank', 'subjective', 'mine', 'assigned', 'history', 'manage', 'moderation', 'new', 'import', 'compose'] as const;
 const details = ['assigned', 'edit', 'preview', 'play', 'results'] as const;
 type Section = typeof sections[number];
 type Detail = typeof details[number];

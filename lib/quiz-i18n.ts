@@ -3,6 +3,7 @@ const pairs:Record<string,[string,string]>={
  'quiz.typeChangeConfirm':['更换题型将清除本题原选项及答案，题干和图片会保留。','Changing the type clears this question’s options and answers. The prompt and images are kept.'],
  'quiz.confirmType':['确认更换','Change type'],
  'quiz.numericGrading':['数值自动评分','Numeric automatic grading'],
+ 'quiz.noWorked':['暂无已公开的主观题讲解','No published worked solutions'],
  'quiz.workedMode':['主观题讲解','Worked solutions'],
  'quiz.workedOpen':['查看题目与解法','View questions and solutions'],
  'quiz.workedOnly':['主观题讲解不能作为计分测验。','Worked solutions cannot be used as a graded quiz.'],

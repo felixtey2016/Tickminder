@@ -24,13 +24,14 @@ export function quizSharedAccessSql({quizAlias:q='q',versionAlias:v='v',actorIdS
 
 export function tickLearnPublicQuizSql(q='q',v='v'){
  const current = `${q}.deleted_at IS NULL AND ${q}.shared_revision=${v}.revision AND ${quizPublicVersionSql(q,v)}`;
- if(tickLearnFreeUnlimited())return `(${current} AND EXISTS(SELECT 1 FROM tuition_groups live_group WHERE live_group.id=${q}.group_id AND live_group.active=1))`;
- return `(${current} AND ${q}.id IN (
+ const activeGroup = `EXISTS(SELECT 1 FROM tuition_groups live_group WHERE live_group.id=${q}.group_id AND live_group.active=1)`;
+ if(tickLearnFreeUnlimited())return `(${current} AND ${activeGroup})`;
+ return `(${current} AND ((json_extract(${v}.content_json,'$.mode')='worked_solution' AND ${activeGroup}) OR ${q}.id IN (
   SELECT free_q.id FROM quizzes free_q JOIN tuition_groups free_group ON free_group.id=free_q.group_id AND free_group.active=1
   JOIN quiz_versions free_v ON free_v.quiz_id=free_q.id AND free_v.group_id=free_q.group_id AND free_v.revision=free_q.shared_revision
-  WHERE free_q.deleted_at IS NULL AND ${quizPublicVersionSql('free_q','free_v')}
+  WHERE free_q.deleted_at IS NULL AND json_extract(free_v.content_json,'$.mode') IS NULL AND ${quizPublicVersionSql('free_q','free_v')}
   ORDER BY free_q.created_at, free_q.id LIMIT ${tickLearnFreeQuizLimit()}
- ))`;
+ )))`;
 }
 
 export function quizSharedAccess(actor:Pick<Account,'id'|'groupId'> & Partial<Pick<Account,'role'>>,q='q',v='v'){

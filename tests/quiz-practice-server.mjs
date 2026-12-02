@@ -182,7 +182,7 @@ assert.equal((await post({action:'assign',id:op(),quizId:workedId,operationId:op
 assert.equal(sqlite.prepare('SELECT count(*) AS n FROM quiz_practice_attempts WHERE quiz_id=?').get(workedId).n,0);
 assert((await catalogGet('?bank=1&search=Worked%20Solutions%20Sample',learner)).data.items.some(q=>q.id===workedId&&q.mode==='worked_solution'&&q.totalScore===0));
 assert(!(await catalogGet('?bank=1&graded=1&search=Worked%20Solutions%20Sample',learner)).data.items.some(q=>q.id===workedId));
-sqlite.prepare('UPDATE quizzes SET deleted_at=? WHERE id=?').run(now,workedId);
+sqlite.prepare('UPDATE quizzes SET created_at=? WHERE id=?').run('2099-01-01T00:00:00.000Z',workedId);
 console.log('Worked solutions: ZIP, image access, private draft, reader listing and no graded attempts passed.');
 
 const sets=[];
@@ -192,7 +192,12 @@ for(let index=0;index<21;index++){
  await server.shareQuiz(teacher,{id:set,revision:1,operationId:op(),visibility:'public'});
  sets.push(set);
 }
-const free=(await catalogGet('?bank=1',learner)).data.items;
+const workedBank=await catalogGet('?bank=1&worked=1&limit=1',learner);
+assert.deepEqual(workedBank.data.items.map(item=>item.id),[workedId],'the worked solutions menu lists only published worked solutions, outside the graded pool');
+assert.equal(workedBank.data.hasMore,false);
+assert.equal((await catalogGet('?bank=1&preview=1&id='+workedId,learner)).status,200,'the worked solutions link remains readable');
+const free=(await catalogGet('?bank=1&graded=1',learner)).data.items;
+assert(free.every(item=>item.mode!=='worked_solution'),'the Quiz menu lists only graded sets');
 assert.equal(free.length,20,'free pool is limited before pagination or filtering');
 const ids=free.map(item=>item.id),locked=sets.find(set=>!ids.includes(set));
 assert.equal((await catalogGet('?bank=1&preview=1&id='+locked,learner)).status,404,'direct links cannot exceed the free pool');

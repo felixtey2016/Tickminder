@@ -131,7 +131,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
   const loading = <p className="tikquiz-loading" role="status">{t('quiz.loading')}</p>;
   const unavailable = <p className="quiz-error" role="alert">{t('quiz.forbidden')}</p>;
   const playing = (section === 'play' || section === 'results') && route.id;
-  const showTabs = ['bank', 'mine', 'assigned', 'history', 'manage'].includes(section);
+  const showTabs = ['bank', 'subjective', 'mine', 'assigned', 'history', 'manage'].includes(section);
   const landing = tikQuizPath(defaultTab);
   const appHome = learnNavigation ? tickLearnStudyOrigin+'/ticklearn/study?lang='+language+tickMinderEntryQuery(minderEntry) : role === 'admin' || role === 'teacher' ? '/teaching' : '/learning';
 
@@ -148,6 +148,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
   }
   const nav = [
     {section: 'bank', label: 'Quiz', visible: catalogue},
+    {section: 'subjective', label: t('quiz.workedMode'), visible: catalogue},
     {section: 'history', label: author ? label('作答记录', 'Answer records') : t('quiz.historyTab'), visible: history},
     {section: 'assigned', label: label('测验任务', 'Assignments'), visible: assignments},
     {section: 'mine', label: t('quiz.mineTab'), visible: catalogue && author},
@@ -180,7 +181,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
         onSave={() => go(tikQuizPath('bank'), {replace: true})}
         onEdit={id => go(tikQuizPath('edit', id), {replace: true, returnTo: location.returnTo})}/>;
     }
-    if (section === 'bank' || section === 'mine' || section === 'assigned' || section === 'history' || section === 'manage') {
+    if (section === 'bank' || section === 'subjective' || section === 'mine' || section === 'assigned' || section === 'history' || section === 'manage') {
       if (section === 'assigned' ? !assignments : section === 'history' ? !history : !catalogue || ((section === 'mine' || section === 'manage') && !author)) return unavailable;
       return <QuizWorkspace key={section} view="quizzes" language={language} role={role}
         standalone={{
