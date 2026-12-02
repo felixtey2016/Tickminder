@@ -5,19 +5,20 @@ import {Button} from '@/components/ui/button';
 import {groupFetch} from '@/lib/group-client';
 import {readApiJson} from '@/lib/action-feedback';
 import {t,type Language} from '@/lib/i18n';
-import type {QuizContent} from '@/lib/quiz';
+import type {QuizContent,QuizSolution} from '@/lib/quiz';
 import type {PracticeAssignment,PracticeAttemptSummary,PracticeState} from '@/lib/quiz-practice-types';
 import {quizAssignmentFromSearch,validQuizLinkId} from '@/lib/quiz-link';
 import type {PracticeSource} from './quiz-practice-panel';
 import './quiz-player-wave3.css';
 
+const QuizPlayer=lazy(()=>import('@/components/quiz-player'));
 const QuizPracticePanel=lazy(()=>import('./quiz-practice-panel'));
 const QuizPracticeStart=lazy(()=>import('./quiz-practice-panel').then(module=>({default:module.QuizPracticeStart})));
-type Preview={id:string;creator:string;content:QuizContent};
-export default function QuizLinkLanding({quizId,role,language,reload=0,onClose,onOpen,onAssignmentDetails}:{quizId:string;role:'student'|'teacher'|'admin'|'parent';language:Language;reload?:number;onClose:()=>void;onOpen:(attemptId:string,submitted?:boolean)=>void;onAssignmentDetails?:(id:string)=>void}){
+type Preview={id:string;creator:string;content:QuizContent;solutions?:QuizSolution[]};
+export default function QuizLinkLanding({quizId,role,language,reload=0,onClose,onOpen,onAssignmentDetails}:{quizId:string;role:'student'|'teacher'|'admin'|'parent'|'learner';language:Language;reload?:number;onClose:()=>void;onOpen:(attemptId:string,submitted?:boolean)=>void;onAssignmentDetails?:(id:string)=>void}){
  const [preview,setPreview]=useState<Preview|null>(null),[assignment,setAssignment]=useState<PracticeAssignment|null>(null),[attempt,setAttempt]=useState<PracticeAttemptSummary|null>(null);
  const [loading,setLoading]=useState(true),[failure,setFailure]=useState<'access'|'login'|'network'|null>(null),[retry,setRetry]=useState(0),[starting,setStarting]=useState(false),[records,setRecords]=useState(false);
- const label=(zh:string,en:string)=>language==='zh'?zh:en,bank=role==='student'||role==='parent',staff=role==='teacher'||role==='admin';
+ const label=(zh:string,en:string)=>language==='zh'?zh:en,bank=role==='student'||role==='parent'||role==='learner',staff=role==='teacher'||role==='admin';
  useEffect(()=>{
   const controller=new AbortController();setPreview(null);setAssignment(null);setAttempt(null);setFailure(null);setLoading(true);setStarting(false);
   async function read<T>(path:string):Promise<T>{
@@ -37,10 +38,12 @@ export default function QuizLinkLanding({quizId,role,language,reload=0,onClose,o
     if(!item)throw new Error('access');
     if(!controller.signal.aborted){setAssignment(item);setAttempt(state.attempts.find(row=>row.id===item.resumeAttemptId)||state.attempts.find(row=>row.assignmentId===item.id&&row.status==='submitted'&&row.canAnswer)||null);}
    }else{
-    const [content,state]=await Promise.all([
-     read<Preview>('/api/quizzes?'+new URLSearchParams({id:quizId,preview:'1',...(bank?{bank:'1'}:{})})),
-     read<PracticeState>('/api/quiz-practice?'+new URLSearchParams({ownInProgress:'1',scope:'self',quizId})),
-    ]);
+    const content=await read<Preview>('/api/quizzes?'+new URLSearchParams({id:quizId,preview:'1',...(bank?{bank:'1'}:{})}));
+    if(content.content.mode==='worked_solution'){
+     if(!controller.signal.aborted)setPreview(content);
+     return;
+    }
+    const state=await read<PracticeState>('/api/quiz-practice?'+new URLSearchParams({ownInProgress:'1',scope:'self',quizId}));
     if(!controller.signal.aborted){setPreview(content);setAttempt(state.attempts.find(row=>row.quizId===quizId&&!row.assignmentId&&row.status==='in_progress'&&row.canAnswer)||null);}
    }
   }catch(error){if(!controller.signal.aborted)setFailure(error instanceof Error&&['access','login'].includes(error.message)?error.message as 'access'|'login':'network');}
@@ -48,6 +51,7 @@ export default function QuizLinkLanding({quizId,role,language,reload=0,onClose,o
   void load();return()=>controller.abort();
  },[quizId,bank,role,retry,reload]);
  const source:PracticeSource|null=assignment?{id:assignment.quizId,title:assignment.title,subject:assignment.subject,bank:true,assignmentId:assignment.id,assignment,immediate:assignment.immediate}:preview?{id:preview.id,title:preview.content.title,subject:preview.content.subject,bank}:null;
+ if(preview?.content.mode==='worked_solution')return <QuizPlayer content={preview.content} solutions={preview.solutions} creator={preview.creator} onClose={onClose} presentation="page"/>;
  if(records&&assignment&&staff)return <QuizPracticePanel mode="assigned" role={role} language={language} reload={reload} initialAssignmentId={assignment.id} onAssignmentBack={()=>setRecords(false)} onOpen={onOpen} onStart={()=>{}}/>;
  const resume=attempt?.status==='in_progress'&&attempt.canAnswer?attempt:null;
  return <section className="quiz-workspace quiz-link-landing quiz-link-wave3" data-testid="quiz-link-landing" aria-busy={loading}>

@@ -4,7 +4,7 @@ import {parseQuizNotation} from './quiz-notation';
 export type QuizImport={content:QuizContent;keys:QuizKey[];images:Map<string,Uint8Array>;warnings:string[];sourceKey:string;filename:string};
 export class QuizImportError extends Error{constructor(public issues:string[]){super(issues.join('\n'));}}
 const imagePath=/^images\/[\p{L}\p{N}_ .-]+\.(png|jpe?g|webp)$/iu;
-const solutionLabel='解题步骤';
+const solutionLabel='解题步骤',solutionImageLabel='解法图片入口';
 const zipLanguages={EN:'en',BM:'ms',ZH:'zh'} as const;
 type ZipLanguage=keyof typeof zipLanguages;
 const languageCodes=Object.keys(zipLanguages) as ZipLanguage[];
@@ -13,9 +13,9 @@ const textLabels=['题干',...Array.from('ABCD',letter=>'选项 '+letter)]
 const questionLabels=new Set([
  '题目编码','所属年级','所属章节','所属子章节','难度等级','图片入口',...textLabels,
  ...Array.from('ABCD',letter=>`选项 ${letter} 图片入口`),
- '选项合图入口','标准答案',solutionLabel,
+ '题干','选项合图入口','标准答案',solutionLabel,solutionImageLabel,
 ]);
-const headerLabels={'测验标题':160,'课程体系':100,'科目':100,'年级':80,'主题':160,'题目语言':24} as const;
+const headerLabels={'测验标题':160,'标题':160,'模式':24,'章节编号':3,'章节名称':160,'课程体系':100,'科目':100,'年级':80,'主题':160,'题目语言':24} as const;
 function readQuizHeader(source:string,content:QuizContent):QuizLanguage[]|null{
  const headers=[...source.matchAll(/^\[QUIZ\][ \t]*$/gim)];
  if(!headers.length)return null;
@@ -35,12 +35,20 @@ function readQuizHeader(source:string,content:QuizContent):QuizLanguage[]|null{
   fields.set(label,value);
  }
  for(const label of ['课程体系','科目','年级','题目语言'])if(!fields.get(label))issues.push('[QUIZ]: missing '+label);
+ const mode=fields.get('模式');
+ if(mode&&mode!=='主观题讲解')issues.push('[QUIZ]: 模式 must be 主观题讲解 or be omitted');
+ if(mode==='主观题讲解')content.mode='worked_solution';
+ const chapterCode=fields.get('章节编号')||'',chapterTitle=fields.get('章节名称')||'';
+ if(chapterCode||chapterTitle){
+  if(!/^[1-9]\d{0,2}$/.test(chapterCode)||!chapterTitle)issues.push('[QUIZ]: provide both a numeric 章节编号 and a 章节名称');
+  else content.catalog={kind:'chapter_overall',level:fields.get('年级')!,chapterCode,chapterTitle,subtopicCode:'',subtopicTitle:'',setNumber:1};
+ }
  const codes=(fields.get('题目语言')||'').split(/[,，、]/).map(code=>code.trim().toUpperCase());
  if(codes.some(code=>!Object.hasOwn(zipLanguages,code))||new Set(codes).size!==codes.length)
   issues.push('[QUIZ]: 题目语言 must list one or more distinct codes: EN, BM, ZH');
  if(issues.length)throw new QuizImportError(issues);
  const languages=codes.map(code=>zipLanguages[code as ZipLanguage]);
- content.title=fields.get('测验标题')||'';
+ content.title=fields.get('测验标题')||fields.get('标题')||'';
  content.exam=fields.get('课程体系')!;
  content.subject=fields.get('科目')!;
  content.grade=fields.get('年级')!;
@@ -96,7 +104,7 @@ export function parseQuestionText(source:string,files:Map<string,Uint8Array>){
  const issues:string[]=[],warnings:string[]=[],content=emptyQuiz(),keys:QuizKey[]=[],usedIds=new Set<string>(),usedNumbers=new Set<number>();content.primaryLanguage='ms';
  const clean=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'),blocks=clean.split(/(?=^\[Q\d+\]\s*$)/m).filter(x=>/^\[Q\d+\]/.test(x));
  if(!blocks.length||blocks.length>150)throw new QuizImportError(['questions.txt: 1–150 [Q01] question blocks required']);
- const languages=readQuizHeader(clean,content);
+ const languages=readQuizHeader(clean,content),worked=content.mode==='worked_solution';
  if([...clean.matchAll(/^\[Q[^\]\n]*\]\s*$/gm)].some(m=>m[0].trim()!=='[QUIZ]'&&!/^\[Q\d+\]\s*$/.test(m[0])))throw new QuizImportError(['Invalid question block header: use [Q01]']);
  for(const block of blocks){const number=block.match(/^\[Q(\d+)\]/)![1],fields=new Map<string,string>();let current='';
   if(usedNumbers.has(Number(number)))issues.push('Q'+number+': duplicate question number');usedNumbers.add(Number(number));
@@ -113,20 +121,35 @@ export function parseQuestionText(source:string,files:Map<string,Uint8Array>){
     fields.set(current,(fields.get(current)||'')+'\n'+line.trim());
    }
   }
-  const get=(k:string)=>fields.get(k)||'',{question:q,key}=newQuestion('mcq'),question='Q'+number;
+  const get=(k:string)=>fields.get(k)||'',{question:q,key}=newQuestion(worked?'written':'mcq'),question='Q'+number;
   q.sourceId=get('题目编码');
   q.level=get('所属年级')||content.grade||'';
   q.chapter=[get('所属章节'),get('所属子章节')].filter(Boolean).join(' · ').slice(0,200);
-  q.prompt=readQuestionText('题干',fields,languages,question,issues);
   if(!q.sourceId||usedIds.has(q.sourceId))issues.push('Q'+number+': missing or duplicate 题目编码');usedIds.add(q.sourceId);
-  if(!['easy','medium','hard'].includes(get('难度等级')))issues.push('Q'+number+': difficulty must be easy / medium / hard');else q.difficulty=get('难度等级') as typeof q.difficulty;
+  const difficulty=get('难度等级')||(worked?'medium':'');
+  if(!['easy','medium','hard'].includes(difficulty))issues.push('Q'+number+': difficulty must be easy / medium / hard');else q.difficulty=difficulty as typeof q.difficulty;
   const image=(label:string)=>{const p=get(label);if(!p||p==='NONE')return null;if(!imagePath.test(p)||p.includes('..')||!files.has(p)){issues.push('Q'+number+': image not found or invalid path '+p);return null;}return p;};q.imageId=image('图片入口');
+  if(worked&&get('题干')&&languages?.length===1){
+   const code=languageCodes.find(code=>zipLanguages[code]===languages[0])!;
+   const label='题干 ('+code+')';
+   if(fields.has(label))issues.push(question+': use either 题干 or '+label);
+   else fields.set(label,get('题干'));
+  }
+  q.prompt=readQuestionText('题干',fields,languages,question,issues,worked&&Boolean(q.imageId));
+  if(worked){
+   q.points=0;
+   const solutionImage=image(solutionImageLabel);
+   if(solutionImage)q.solutionImageId=solutionImage;
+   if(!get(solutionLabel).trim()&&!solutionImage)issues.push(question+': add 解题步骤 or 解法图片入口');
+   if(get('标准答案')||get('选项合图入口')||textLabels.some(label=>label.startsWith('选项')&&get(label))||Array.from('ABCD',letter=>get('选项 '+letter+' 图片入口')).some(Boolean))issues.push(question+': 主观题讲解 does not use MCQ options or 标准答案');
+  }else{
   q.options=q.options.map((option,index)=>{
    const label='选项 '+String.fromCharCode(65+index),imageId=image(label+' 图片入口');
    return {...option,imageId,text:readQuestionText(label,fields,languages,question,issues,Boolean(imageId))};
   });
   const composite=image('选项合图入口');if(composite)q.extraImageIds=[composite];
   const correct=get('标准答案');if(!/^[A-D]$/.test(correct))issues.push('Q'+number+': answer must be A / B / C / D');else key.correctOptionId=q.options[correct.charCodeAt(0)-65].id;
+  }
   key.explanation=get(solutionLabel).trim();
   if(key.explanation.length>4000)issues.push('Q'+number+': '+solutionLabel+' maximum: 4000 characters');
   for(const field of [...textLabels,solutionLabel]){

@@ -66,9 +66,11 @@ export default function TikQuizAuthorPage({section, id, bank, language, onClose,
   return <Suspense fallback={loading}>
     {draft
       ? preview
-        ? <Preview key={draft.id} content={draft.content} creator={draft.creator} onClose={onClose} presentation="page"/>
+        ? <Preview key={draft.id} content={draft.content} solutions={draft.solutions} creator={draft.creator} onClose={onClose} presentation="page"/>
         : <Editor key={draft.id} initial={draft} onBack={onClose} onSaved={(saved, reason) => {
-          if (reason === 'draft') onSave();
+          if (reason === 'draft' && saved.content.mode === 'worked_solution') {
+            if (section !== 'edit' || saved.id !== id) onEdit(saved.id);
+          } else if (reason === 'draft') onSave();
           else if (section !== 'edit') onEdit(saved.id);
         }}/>
       : section === 'import'

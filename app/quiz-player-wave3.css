@@ -1,4 +1,14 @@
 /* R10/R11: answering, preview and results share neutral, theme-aware surfaces. */
+.quiz-worked-solution {
+  margin-block-start: 12px;
+  padding: 14px;
+  border-inline-start: 3px solid var(--ui-accent, #6547c6);
+  background: var(--ui-accent-soft, #f0ebfc);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .quiz-player-wave3,.quiz-practice-wave3,.quiz-analysis-wave3,.quiz-link-wave3 {--quiz-line:var(--ui-border);color:var(--ui-text);}
 .quiz-player-wave3[data-slot="dialog-content"] {background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:8px;box-shadow:0 12px 32px #0002;}
 .quiz-player-wave3.quiz-player-dialog[data-slot="dialog-content"] {padding:24px;max-height:calc(100dvh - 32px);}

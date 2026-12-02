@@ -17,9 +17,10 @@ export type QuizReadingLanguage=QuizLanguage|'primary';
 // store explicit language codes so changing the default never relabels a stem.
 export type QuizText={primary?:string;en:string;zh?:string;ms?:string};
 export type QuizOption={id:string;text:QuizText;imageId:string|null};
-export type QuizQuestion={id:string;type:QuizType;prompt:QuizText;imageId:string|null;extraImageIds:string[];options:QuizOption[];points:number;difficulty:Exclude<Difficulty,'mixed'>;sourceId:string;chapter:string;level:string;answerUnit?:string};
+export type QuizSolution=Pick<QuizKey,'questionId'|'explanation'>;
+export type QuizQuestion={id:string;type:QuizType;prompt:QuizText;imageId:string|null;extraImageIds:string[];solutionImageId?:string|null;options:QuizOption[];points:number;difficulty:Exclude<Difficulty,'mixed'>;sourceId:string;chapter:string;level:string;answerUnit?:string};
 export type QuizKey={questionId:string;mode:'choice'|'text'|'numeric'|'manual';correctOptionId:string|null;accepted:string[];caseSensitive:boolean;tolerance:number;unit:string;rubric:string;explanation:string};
-export type QuizContent={schemaVersion:1;title:string;instructions:string;subject:string;exam:string;syllabusId?:string;subjectId?:string;grade?:string;topic?:string;year:number|null;region:string;paper:string;difficulty:Difficulty;primaryLanguage:QuizLanguage;timeLimitSeconds:number|null;shuffleQuestions:boolean;shuffleOptions:boolean;questions:QuizQuestion[];bankKind?:QuizBankKind;catalog?:QuizCatalog|null;sampling?:QuizSampling};
+export type QuizContent={schemaVersion:1;mode?:'worked_solution';title:string;instructions:string;subject:string;exam:string;syllabusId?:string;subjectId?:string;grade?:string;topic?:string;year:number|null;region:string;paper:string;difficulty:Difficulty;primaryLanguage:QuizLanguage;timeLimitSeconds:number|null;shuffleQuestions:boolean;shuffleOptions:boolean;questions:QuizQuestion[];bankKind?:QuizBankKind;catalog?:QuizCatalog|null;sampling?:QuizSampling};
 export type QuizDraft={id:string;revision:number;visibility:QuizVisibility;content:QuizContent;keys:QuizKey[];canEdit:boolean;sharedRevision:number|null};
 export class QuizError extends Error{constructor(public code:string,public status=400){super(code);}}
 export function quizImageMime(bytes:Uint8Array):'image/png'|'image/jpeg'|'image/webp'|null{
@@ -81,6 +82,15 @@ export function numericAnswer(raw:string):number|null{
 export function checkQuiz(input:unknown,rawKeys:unknown):{content:QuizContent;keys:QuizKey[];images:string[];total:number}{
  const v=record(input) as unknown as QuizContent;if(v.schemaVersion!==1||!Array.isArray(v.questions)||v.questions.length<1||v.questions.length>150)return fail('quiz.questionCount');
  const content:QuizContent={schemaVersion:1,title:string(v.title,160,true),instructions:string(v.instructions,4000),subject:string(v.subject,100,true),exam:string(v.exam,100),year:v.year==null?null:finite(v.year,1900,2200),region:string(v.region,100),paper:string(v.paper,80),difficulty:['easy','medium','hard','mixed'].includes(v.difficulty)?v.difficulty:fail('quiz.invalidFields'),primaryLanguage:['zh','en','ms'].includes(v.primaryLanguage)?v.primaryLanguage:fail('quiz.invalidFields'),timeLimitSeconds:v.timeLimitSeconds==null?null:finite(v.timeLimitSeconds,60,21600),shuffleQuestions:v.shuffleQuestions===true,shuffleOptions:v.shuffleOptions===true,questions:[]};
+ const worked=v.mode==='worked_solution';
+ if(v.mode!==undefined&&!worked)return fail('quiz.invalidFields');
+ if(worked){
+  if(v.bankKind==='platform'||v.sampling!=null)return fail('quiz.workedOnly');
+  content.mode='worked_solution';
+  content.timeLimitSeconds=null;
+  content.shuffleQuestions=false;
+  content.shuffleOptions=false;
+ }
  if(v.bankKind!==undefined&&!['platform','creator'].includes(v.bankKind))return fail('quiz.invalidCatalog');
  if(v.syllabusId!==undefined)content.syllabusId=id(v.syllabusId);
  if(v.subjectId!==undefined)content.subjectId=id(v.subjectId);
@@ -91,8 +101,13 @@ export function checkQuiz(input:unknown,rawKeys:unknown):{content:QuizContent;ke
  const ids=new Set<string>(),images=new Set<string>();
  for(const raw of v.questions){
   record(raw);if(!Array.isArray(raw.extraImageIds)||raw.extraImageIds.length>4)return fail('quiz.invalidQuestion');
-  const q:QuizQuestion={id:id(raw.id),type:['mcq','true_false','blank','math','written'].includes(raw.type)?raw.type:fail('quiz.invalidFields'),prompt:text(raw.prompt),imageId:image(raw.imageId),extraImageIds:Array.isArray(raw.extraImageIds)&&raw.extraImageIds.length<=4?raw.extraImageIds.map(x=>id(x)):[],options:[],points:finite(raw.points,0.01,1000),difficulty:['easy','medium','hard'].includes(raw.difficulty)?raw.difficulty:fail('quiz.invalidFields'),sourceId:string(raw.sourceId,120),chapter:string(raw.chapter,200),level:string(raw.level,100)};
-  if(ids.has(q.id)||!quizReadText(q.prompt)||Math.abs(Math.round(q.points*100)-q.points*100)>1e-8)return fail('quiz.invalidQuestion');ids.add(q.id);if(q.imageId)images.add(q.imageId);q.extraImageIds.forEach(x=>images.add(x));
+  const q:QuizQuestion={id:id(raw.id),type:['mcq','true_false','blank','math','written'].includes(raw.type)?raw.type:fail('quiz.invalidFields'),prompt:text(raw.prompt),imageId:image(raw.imageId),extraImageIds:Array.isArray(raw.extraImageIds)&&raw.extraImageIds.length<=4?raw.extraImageIds.map(x=>id(x)):[],options:[],points:worked?0:finite(raw.points,0.01,1000),difficulty:['easy','medium','hard'].includes(raw.difficulty)?raw.difficulty:fail('quiz.invalidFields'),sourceId:string(raw.sourceId,120),chapter:string(raw.chapter,200),level:string(raw.level,100)};
+  if(worked){
+   if(q.type!=='written')return fail('quiz.workedOnly');
+   const solutionImage=image(raw.solutionImageId);
+   if(solutionImage){q.solutionImageId=solutionImage;images.add(solutionImage);}
+  }
+  if(ids.has(q.id)||!quizReadText(q.prompt)&&!(worked&&(q.imageId||q.extraImageIds.length))||Math.abs(Math.round(q.points*100)-q.points*100)>1e-8)return fail('quiz.invalidQuestion');ids.add(q.id);if(q.imageId)images.add(q.imageId);q.extraImageIds.forEach(x=>images.add(x));
   if(q.type==='mcq'||q.type==='true_false'){
    if(!Array.isArray(raw.options)||raw.options.length<(q.type==='mcq'?2:2)||raw.options.length>(q.type==='true_false'?2:6))return fail('quiz.invalidOptions');
    const optionIds=new Set<string>();q.options=raw.options.map(o=>{record(o);const option={id:id(o.id),text:text(o.text),imageId:image(o.imageId)};if(optionIds.has(option.id)||!quizReadText(option.text)&&!option.imageId)return fail('quiz.invalidOptions');optionIds.add(option.id);if(option.imageId)images.add(option.imageId);return option;});
@@ -106,6 +121,7 @@ export function checkQuiz(input:unknown,rawKeys:unknown):{content:QuizContent;ke
   else if(q.type==='blank'){if(key.mode!=='text'||!key.accepted.length)return fail('quiz.invalidAnswers');key.correctOptionId=null;}
   else if(q.type==='math'){if(!['numeric','manual'].includes(key.mode)||key.mode==='numeric'&&(!key.accepted.length||key.accepted.some(a=>numericAnswer(a)===null)))return fail('quiz.invalidAnswers');key.correctOptionId=null;}
   else if(key.mode!=='manual')return fail('quiz.invalidAnswers');
+  if(worked&&!key.explanation&&!q.solutionImageId)return fail('quiz.solutionRequired');
   if(key.mode==='manual'){key.correctOptionId=null;key.accepted=[];}
   if(q.type==='math'&&key.mode==='numeric'&&key.unit)q.answerUnit=key.unit;
   return key;
@@ -132,7 +148,7 @@ export function newQuestion(type:QuizType='mcq',format:'legacy'|'multilingual'='
  const prompt:QuizText=multilingual?{en:''}:{primary:'',en:''};
  return {question:{id:qid,type,prompt,imageId:null,extraImageIds:[],options,points:1,difficulty:'medium',sourceId:'',chapter:'',level:''},key:{questionId:qid,mode:choice?'choice':type==='blank'?'text':type==='math'?'numeric':'manual',correctOptionId:options[0]?.id||null,accepted:[],caseSensitive:false,tolerance:0,unit:'',rubric:'',explanation:''}};
 }
-export function quizImageIds(content:QuizContent){return [...new Set(content.questions.flatMap(q=>[q.imageId,...q.extraImageIds,...q.options.map(o=>o.imageId)]).filter((id):id is string=>Boolean(id)))];}
+export function quizImageIds(content:QuizContent){return [...new Set(content.questions.flatMap(q=>[q.imageId,...q.extraImageIds,q.solutionImageId,...q.options.map(o=>o.imageId)]).filter((id):id is string=>Boolean(id)))];}
 export function normaliseQuizText(value:string,caseSensitive=false){const normal=value.trim().replace(/\s+/gu,' ');return caseSensitive?normal:normal.toLocaleLowerCase('en');}
 export type QuizAnswer={optionId?:string;text?:string;unit?:string};
 export type QuizAnswerEvaluation={status:'correct'|'incorrect'|'manual';points:number|null};

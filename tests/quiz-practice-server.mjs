@@ -137,6 +137,54 @@ assert.throws(()=>practice.checkedPracticeAnswers(c,JSON.parse('{"__proto__":{"t
 const learner={id:'ticklearn-fixture-001',role:'learner',name:'TickLearn Learner',email:'',groupId:null,teacherName:null,studentName:null,activationReason:'ticklearn_signup'};
 sqlite.prepare('INSERT INTO accounts(id,group_id,email,name,role,created_at,activation_reason,contact_phone,contact_phone_kind,contact_phone_updated_at) VALUES(?,NULL,?,?,?,?,?,?,?,?)')
  .run(learner.id,learner.email,learner.name,learner.role,now,learner.activationReason,'+60123456789','student',now);
+const {importQuizZip,parseQuestionText,QuizImportError}=(await load('lib/quiz-import.ts')).module;
+const {unzipSync}=await import('fflate');
+const workedSample=fs.readFileSync(new URL('../public/downloads/ticklearn-worked-quiz-example.zip',import.meta.url));
+const workedImport=await importQuizZip(workedSample,'ticklearn-worked-quiz-example.zip');
+assert.equal(workedImport.content.mode,'worked_solution');
+assert.equal(workedImport.images.size,2);
+assert(workedImport.content.questions.every(q=>q.type==='written'&&!q.points&&!q.options.length));
+const sampleText=new TextDecoder().decode(unzipSync(workedSample)['questions.txt']);
+assert.throws(()=>parseQuestionText(sampleText.replace('images/s01.png','images/missing.png'),workedImport.images),QuizImportError);
+assert.equal(parseQuestionText(sampleText.replace(/^题干 \(EN\)：A shop.*\n/m,''),workedImport.images).content.questions[0].prompt.en,'');
+assert.throws(()=>parseQuestionText(sampleText.replace(/(\[Q02\][\s\S]*?)解题步骤：[\s\S]*$/,'$1'),workedImport.images),QuizImportError);
+const storedImages=new Map();
+for(const [path,bytes] of workedImport.images){
+ const fd=new FormData();fd.set('file',new File([bytes],path.split('/').pop(),{type:'image/png'}));
+ actor=teacher;
+ const upload=await images.POST(new Request('https://quiz.test/api/quiz-images',{method:'POST',headers:{origin:'https://quiz.test'},body:fd}));
+ assert.equal(upload.status,200,JSON.stringify(await upload.clone().json()));
+ storedImages.set(path,(await upload.json()).id);
+}
+assert.equal(new Set(storedImages.values()).size,2);
+const [workedQuestion]=workedImport.content.questions;
+workedQuestion.imageId=storedImages.get(workedQuestion.imageId);
+workedQuestion.solutionImageId=storedImages.get(workedQuestion.solutionImageId);
+const workedId=op();
+const savedWorked=await catalogPost({action:'maintenanceImport',id:workedId,revision:0,operationId:op(),sourceKey:workedImport.sourceKey,content:workedImport.content,keys:workedImport.keys},teacher);
+assert.equal(savedWorked.status,200,JSON.stringify(savedWorked.data));
+const workedDraft=await catalogGet('?id='+workedId+'&preview=1',teacher);
+assert.equal(workedDraft.status,200);
+assert.equal(workedDraft.data.solutions.length,2);
+assert.equal(workedDraft.data.content.questions[0].solutionImageId,workedQuestion.solutionImageId);
+assert.equal((await catalogGet('?bank=1&preview=1&id='+workedId,learner)).status,404);
+actor=learner;
+assert.equal((await images.GET(new Request('https://quiz.test/api/quiz-images?id='+workedQuestion.solutionImageId))).status,404);
+await server.shareQuiz(teacher,{id:workedId,revision:1,operationId:op(),visibility:'public'});
+const workedRead=await catalogGet('?bank=1&preview=1&id='+workedId,learner);
+assert.equal(workedRead.status,200);
+assert.match(workedRead.data.solutions[0].explanation,/30 exercise books/);
+assert(!('keys' in workedRead.data));
+actor=learner;
+assert.equal((await images.GET(new Request('https://quiz.test/api/quiz-images?id='+workedQuestion.solutionImageId))).status,200);
+assert.equal((await post({action:'start',quizId:workedId,operationId:op()},learner)).data.error,'quiz.workedOnly');
+assert.equal((await post({action:'assign',id:op(),quizId:workedId,operationId:op()},teacher)).data.error,'quiz.workedOnly');
+assert.equal(sqlite.prepare('SELECT count(*) AS n FROM quiz_practice_attempts WHERE quiz_id=?').get(workedId).n,0);
+assert((await catalogGet('?bank=1&search=Worked%20Solutions%20Sample',learner)).data.items.some(q=>q.id===workedId&&q.mode==='worked_solution'&&q.totalScore===0));
+assert(!(await catalogGet('?bank=1&graded=1&search=Worked%20Solutions%20Sample',learner)).data.items.some(q=>q.id===workedId));
+sqlite.prepare('UPDATE quizzes SET deleted_at=? WHERE id=?').run(now,workedId);
+console.log('Worked solutions: ZIP, image access, private draft, reader listing and no graded attempts passed.');
+
 const sets=[];
 for(let index=0;index<21;index++){
  const set=op();

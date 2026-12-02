@@ -3,7 +3,7 @@ import {deleteQuiz,quizManager,quizCanDelete} from '@/lib/quiz-delete';
 import {isOwnerAccount} from '@/lib/owner';
 import {quizActor,quizFailure,quizResponse,readQuiz,quizKeys,saveQuiz,shareQuiz,quizRequestBytes,quizCopyReplay} from '@/lib/quiz-server';
 import {learningDb} from '@/lib/learning-server';
-import {QuizError,type QuizCatalog} from '@/lib/quiz';
+import {QuizError,type QuizCatalog,type QuizContent} from '@/lib/quiz';
 import {quizCatalogGroupKey} from '@/lib/quiz-catalog';
 import {readAcademicCatalogue} from '@/lib/academic-catalogue-server';
 import {findCatalogueSyllabus,findCatalogueSubject} from '@/lib/academic-catalogue';
@@ -12,7 +12,7 @@ import {quizSharedAccessSql,quizCreatorSql,tickLearnPublicQuizSql} from '@/lib/q
 import {quizSharingDetails} from '@/lib/quiz-sharing';
 
 type Facets={subjects:string[];levels:string[];chapters:{code:string;title:string;level:string;subject:string;exam:string}[];maintenanceImport:boolean;manageQuizzes:boolean;canModerate:boolean};
-type Card={id:string;groupId:string;ownerId:string;visibility:string;sharingMode:string;sharingRevision:number;bank:number;sharedRevision:number|null;updatedAt:string;createdAt:string;creator:string;organisation:string;canEdit:number;title:string;subject:string;exam:string;grade:string|null;topic:string|null;year:number|null;difficulty:string;questionCount:number;totalScore:number;bankKind:'creator'|'platform';catalog_json:string|null};
+type Card={id:string;groupId:string;ownerId:string;visibility:string;sharingMode:string;sharingRevision:number;bank:number;sharedRevision:number|null;updatedAt:string;createdAt:string;creator:string;organisation:string;canEdit:number;title:string;subject:string;exam:string;grade:string|null;topic:string|null;year:number|null;difficulty:string;questionCount:number;totalScore:number;mode:QuizContent['mode']|null;bankKind:'creator'|'platform';catalog_json:string|null};
 
 export async function GET(request:Request){try{
  const actor=await quizActor(true);await requireAdminPermission(actor,'quizzes.view');
@@ -22,7 +22,10 @@ export async function GET(request:Request){try{
  if(reader&&(!bank||id&&url.searchParams.get('preview')!=='1'))throw new QuizError('quiz.forbidden',403);
  if(id){
   const r=await readQuiz(actor,id,bank),revision=r.revision;
-  if(url.searchParams.get('preview')==='1')return quizResponse({id,revision,creator:r.q.creator,content:r.content});
+  if(url.searchParams.get('preview')==='1'){
+   const solutions=r.content.mode==='worked_solution'?(await quizKeys(r.v.id)).map(({questionId,explanation})=>({questionId,explanation})):undefined;
+   return quizResponse({id,revision,creator:r.q.creator,content:r.content,...(solutions?{solutions}:{})});
+  }
   const sharing=await quizSharingDetails(actor,r.q);
   return quizResponse({id,revision,sharedRevision:r.q.shared_revision,visibility:sharing.sharingMode,...sharing,creator:r.q.creator,canEdit:r.canEdit,canShare:r.q.owner_id===actor.id&&r.q.group_id===actor.groupId&&await hasAdminPermission(actor,'quizzes.share'),canDelete:await hasAdminPermission(actor,'quizzes.delete')&&quizCanDelete(actor,r.q,manager),content:r.content,keys:await quizKeys(r.v.id),...(!bank&&r.q.owner_id===actor.id&&r.q.group_id===actor.groupId?{moderation:await readQuizModeration(actor,id)}:{}),...(r.canEdit?{sourceKey:r.q.source_key}: {})});
  }
@@ -38,6 +41,7 @@ export async function GET(request:Request){try{
  let where=bank||manage?`((${own}) OR ${shared})`:`(${own})`;where+=' AND q.deleted_at IS NULL AND ('+permission.sql+')';values.push(...permission.args);
  if(bankKind){where+=" AND COALESCE(json_extract(v.content_json,'$.bankKind'),'creator')=?";values.push(bankKind);}
  // Every projection, filter and aggregate uses the explicitly shared version.
+ if(url.searchParams.get('graded')==='1')where+=" AND json_extract(v.content_json,'$.mode') IS NULL";
  const from=`FROM quizzes q JOIN (SELECT ? AS account_id,? AS group_id,? AS is_author) viewer JOIN quiz_versions v ON v.quiz_id=q.id AND v.group_id=q.group_id AND v.revision=CASE WHEN ${own} THEN q.revision ELSE q.shared_revision END JOIN accounts a ON a.id=q.owner_id JOIN tuition_groups g ON g.id=q.group_id AND g.active=1`;
  if(search){where+=" AND (instr(lower(json_extract(v.content_json,'$.title')),lower(?))>0 OR instr(lower(json_extract(v.content_json,'$.subject')),lower(?))>0 OR instr(lower(json_extract(v.content_json,'$.topic')),lower(?))>0)";values.push(search,search,search);}
  if(syllabusInput==='__unclassified__'){where+=" AND trim(coalesce(json_extract(v.content_json,'$.exam'),''))=''";}
@@ -66,7 +70,7 @@ export async function GET(request:Request){try{
  const order=sort==='oldest'?'v.created_at ASC':sort==='title'?"json_extract(v.content_json,'$.title') COLLATE NOCASE ASC":'v.created_at DESC';
  // Card responses never transfer full questions from D1 to the Worker. A
  // public card must describe its shared version, not the author's new draft.
- const [facets,list]=await Promise.all([facetsRequest,learningDb().prepare(`SELECT q.id,q.group_id AS groupId,q.owner_id AS ownerId,q.visibility,coalesce((SELECT policy.mode FROM quiz_share_settings policy WHERE policy.quiz_id=q.id),q.visibility) AS sharingMode,coalesce((SELECT policy.revision FROM quiz_share_settings policy WHERE policy.quiz_id=q.id),0) AS sharingRevision,NOT (${own}) AS bank,q.shared_revision AS sharedRevision,v.created_at AS updatedAt,q.created_at AS createdAt,${quizCreatorSql()} AS creator,g.name AS organisation,(${own}) AS canEdit,json_extract(v.content_json,'$.title') AS title,json_extract(v.content_json,'$.subject') AS subject,json_extract(v.content_json,'$.exam') AS exam,json_extract(v.content_json,'$.grade') AS grade,json_extract(v.content_json,'$.topic') AS topic,json_extract(v.content_json,'$.year') AS year,json_extract(v.content_json,'$.difficulty') AS difficulty,json_array_length(v.content_json,'$.questions') AS questionCount,(SELECT coalesce(sum(json_extract(question.value,'$.points')),0) FROM json_each(v.content_json,'$.questions') question) AS totalScore,coalesce(json_extract(v.content_json,'$.bankKind'),'creator') AS bankKind,json_extract(v.content_json,'$.catalog') AS catalog_json ${from} WHERE ${where} ORDER BY ${order},q.id LIMIT ? OFFSET ?`).bind(...values,pageSize+1,offset).all<Card>()]);
+ const [facets,list]=await Promise.all([facetsRequest,learningDb().prepare(`SELECT q.id,q.group_id AS groupId,q.owner_id AS ownerId,q.visibility,coalesce((SELECT policy.mode FROM quiz_share_settings policy WHERE policy.quiz_id=q.id),q.visibility) AS sharingMode,coalesce((SELECT policy.revision FROM quiz_share_settings policy WHERE policy.quiz_id=q.id),0) AS sharingRevision,NOT (${own}) AS bank,q.shared_revision AS sharedRevision,v.created_at AS updatedAt,q.created_at AS createdAt,${quizCreatorSql()} AS creator,g.name AS organisation,(${own}) AS canEdit,json_extract(v.content_json,'$.title') AS title,json_extract(v.content_json,'$.subject') AS subject,json_extract(v.content_json,'$.exam') AS exam,json_extract(v.content_json,'$.grade') AS grade,json_extract(v.content_json,'$.topic') AS topic,json_extract(v.content_json,'$.year') AS year,json_extract(v.content_json,'$.difficulty') AS difficulty,json_array_length(v.content_json,'$.questions') AS questionCount,(SELECT coalesce(sum(json_extract(question.value,'$.points')),0) FROM json_each(v.content_json,'$.questions') question) AS totalScore,json_extract(v.content_json,'$.mode') AS mode,coalesce(json_extract(v.content_json,'$.bankKind'),'creator') AS bankKind,json_extract(v.content_json,'$.catalog') AS catalog_json ${from} WHERE ${where} ORDER BY ${order},q.id LIMIT ? OFFSET ?`).bind(...values,pageSize+1,offset).all<Card>()]);
  const items=list.results.slice(0,pageSize).map(({catalog_json,ownerId,groupId,...q})=>({...q,visibility:q.sharingMode,bank:Boolean(q.bank),...(!bank?{ownerId,groupId}:{}),canShare:!reader&&canShare&&ownerId===actor.id&&groupId===actor.groupId,canDelete:!reader&&canDelete&&quizCanDelete(actor,{group_id:groupId,owner_id:ownerId},manager),canEdit:canEdit&&q.canEdit&&(q.bankKind!=='platform'||actor.role==='admin')?1:0,catalog:catalog_json?JSON.parse(catalog_json) as QuizCatalog:null}));
  const hasMore=list.results.length>pageSize;
  return quizResponse({items,hasMore,nextOffset:hasMore?offset+items.length:null,...(facets?{facets}:{})});

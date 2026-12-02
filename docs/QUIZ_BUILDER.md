@@ -54,7 +54,7 @@ Open **Upload ZIP**, then choose one ZIP file or drag one ZIP into the dialog on
 - The English AI prompt asks for grade, curriculum, subject and requested languages before generating a ZIP. [Download the AI prompt](/downloads/tickminder-quiz-ai-prompt.txt)
 - The example ZIP has two original science questions in English, Malay and Chinese. Both questions have four options. [Download the example ZIP](/downloads/tickminder-quiz-example.zip)
 
-The ZIP format supports **1–150 single-answer MCQs with exactly four options A–D**. Use the manual builder for written, true/false or multi-answer questions. The general AI prompt creates original questions from the confirmed requirements and supports optional reference material.
+A standard Quiz ZIP supports **1–150 single-answer MCQs with exactly four options A–D**. Use the manual builder for written, true/false or multi-answer questions. The general AI prompt creates original questions from the confirmed requirements and supports optional reference material.
 
 Put the UTF-8 `questions.txt` file at the ZIP root. Include `images/` when the questions or options refer to image files.
 
@@ -62,6 +62,12 @@ Put the UTF-8 `questions.txt` file at the ZIP root. Include `images/` when the q
 questions.txt
 images/                 (optional; referenced PNG/JPG/WebP only)
 ```
+
+### Worked solutions ZIPs
+
+Use the same import entry and put `模式：主观题讲解` in the `[QUIZ]` header. Each block needs a unique `题目编码`, a prompt or a question image, and `解题步骤` or `解法图片入口`. Use the existing language-specific prompt fields, or use `题干` for a single-language set. Optional `章节编号` and `章节名称` classify the whole set. Solution images go in the same `images/` folder as question images.
+
+[Download the worked solutions example ZIP](/downloads/ticklearn-worked-quiz-example.zip). The import opens a local preview before it sends any pictures. Save creates a private Quiz draft. Use Sharing to publish it after review. Students open each solution below its question. Reading does not create an attempt or a score.
 
 Start with one `[QUIZ]` block for the whole ZIP. Repeat the question block with distinct question and source IDs.
 

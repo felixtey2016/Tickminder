@@ -3,11 +3,47 @@ import {useEffect,useState} from 'react';import {ChevronLeft,ChevronRight,Clock3
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';import {Button} from '@/components/ui/button';
 import {QuizMath} from '@/components/quiz-math';import {t} from '@/lib/i18n';
 import {QuizPicture} from '@/components/quiz-picture';
-import {quizQuestionLanguages,quizReadText,quizReadingLanguageLabel,type QuizContent,type QuizReadingLanguage} from '@/lib/quiz';
+import {quizQuestionLanguages,quizReadText,quizReadingLanguageLabel,type QuizContent,type QuizReadingLanguage,type QuizSolution} from '@/lib/quiz';
 import {practiceQuestions} from '@/lib/quiz-sampling';
 import '@/app/quiz-player-wave3.css';
 function shuffled<T>(a:T[]){return a.map(x=>({x,n:Math.random()})).sort((a,b)=>a.n-b.n).map(x=>x.x);}
-export default function QuizPlayer({content,onClose,source,creator,presentation='dialog'}:{content:QuizContent;onClose:()=>void;source?:(id:string)=>string;creator?:string;presentation?:'page'|'dialog'}){
+type PlayerProps={content:QuizContent;onClose:()=>void;source?:(id:string)=>string;creator?:string;presentation?:'page'|'dialog';solutions?:QuizSolution[]};
+
+export default function QuizPlayer(props:PlayerProps){
+ return props.content.mode==='worked_solution'?<WorkedQuizPlayer {...props}/>:<GradedQuizPreview {...props}/>;
+}
+
+function WorkedQuizPlayer({content,onClose,source,creator,presentation='dialog',solutions=[]}:PlayerProps){
+ const [index,setIndex]=useState(0),[preferredLanguage,setPreferredLanguage]=useState<QuizReadingLanguage>('primary');
+ const [revealed,setRevealed]=useState(false);
+ const q=content.questions[index],languages=quizQuestionLanguages(q,content.primaryLanguage);
+ const language=languages.includes(preferredLanguage)?preferredLanguage:languages[0]||'primary';
+ const prompt=quizReadText(q.prompt,language),solution=solutions.find(result=>result.questionId===q.id)?.explanation;
+ const page=presentation==='page',Title=page?'h1':DialogTitle,Description=page?'p':DialogDescription;
+ function move(next:number){setRevealed(false);setIndex(next);}
+ const body=<>
+  <div className="quiz-player-heading"><Title>{content.title}</Title><Button type="button" variant="ghost" className="quiz-player-close" aria-label={t('quiz.close')} onClick={onClose}><X size={20} aria-hidden="true"/></Button></div>
+  <Description>{t('quiz.workedNote')}{creator&&<span className="quiz-player-creator">{t('quiz.creator')} · {creator}</span>}</Description>
+  <div className="quiz-player-top"><span>{t('quiz.questions')} {index+1} / {content.questions.length}</span>{languages.length>1&&<select aria-label={t('quiz.questionDisplayLanguage')} value={language} onChange={event=>setPreferredLanguage(event.target.value as QuizReadingLanguage)}>{languages.map(code=><option key={code} value={code}>{quizReadingLanguageLabel(code,content.primaryLanguage)}</option>)}</select>}</div>
+  <section className="quiz-player-question" key={q.id}>
+   {prompt&&<h3><QuizMath text={prompt}/></h3>}
+   {q.imageId&&<QuizPicture id={q.imageId} source={source} alt={t('quiz.promptImage')}/>}
+   {q.extraImageIds.map((id,imageIndex)=><QuizPicture key={imageIndex} id={id} source={source} alt={t('quiz.promptImage')}/>)}
+   {Boolean(solution||q.solutionImageId)&&<Button type="button" variant="outline" aria-expanded={revealed} onClick={()=>setRevealed(value=>!value)}>{t(revealed?'quiz.hideSolution':'quiz.showSolution')}</Button>}
+   {revealed&&<div className="quiz-worked-solution">{solution&&<QuizMath text={solution}/>}
+    {q.solutionImageId&&<QuizPicture id={q.solutionImageId} source={source} alt={t('quiz.solutionImage')}/>}
+   </div>}
+  </section>
+  <div className="quiz-player-nav">
+   <Button type="button" variant="outline" disabled={index===0} onClick={()=>move(index-1)}><ChevronLeft size={17}/>{t('quiz.previous')}</Button>
+   <Button type="button" disabled={index===content.questions.length-1} onClick={()=>move(index+1)}>{t('quiz.next')}<ChevronRight size={17}/></Button>
+  </div>
+ </>;
+ if(page)return <section className="quiz-player-dialog quiz-player-wave3 quiz-preview-wave3 tikquiz-form-page">{body}</section>;
+ return <Dialog open onOpenChange={open=>{if(!open)onClose();}}><DialogContent className="quiz-player-dialog quiz-player-wave3 quiz-preview-wave3" overlayClassName="content-edit-overlay" showCloseButton={false}>{body}</DialogContent></Dialog>;
+}
+
+function GradedQuizPreview({content,onClose,source,creator,presentation='dialog'}:PlayerProps){
  const page=presentation==='page',Title=page?'h1':DialogTitle,Description=page?'p':DialogDescription;
  const [questions]=useState(()=>{const qs=practiceQuestions(content);return qs.map(q=>({...q,options:content.shuffleOptions?shuffled(q.options):q.options}));}),[index,setIndex]=useState(0),[preferredLanguage,setPreferredLanguage]=useState<QuizReadingLanguage>('primary'),[responses,setResponses]=useState<Record<string,string>>({}),[remaining,setRemaining]=useState(content.timeLimitSeconds),[done,setDone]=useState(false);
  useEffect(()=>{if(remaining===null||done)return;const deadline=Date.now()+remaining*1000;const timer=setInterval(()=>{const n=Math.max(0,Math.ceil((deadline-Date.now())/1000));setRemaining(n);if(!n)setDone(true);},250);return()=>clearInterval(timer);},[done]); // fixed deadline for this preview

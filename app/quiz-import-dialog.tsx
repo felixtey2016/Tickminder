@@ -31,7 +31,7 @@ export default function QuizImportDialog({language,disabled=false,onImport,onClo
  function drop(event:DragEvent<HTMLButtonElement>){if(!filesDrag(event))return;event.preventDefault();event.stopPropagation();resetDrag();void importFiles(Array.from(event.dataTransfer.files));}
  const body=<>
   <Title>{t('quiz.import')}</Title>
-  <Description>{text('导入后检查题目再保存。可见范围预选公开，可在共享设置修改。','Review the questions before saving. Public is preselected and can be changed in Sharing.')}</Description>
+  <Description>{text('主观题讲解 ZIP 导入后先预览，保存为草稿，可在共享设置公开。','Worked-solution ZIPs open in preview and save as drafts. Publish later in Sharing.')}</Description>
   <input ref={input} data-testid="quiz-import-file" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden disabled={working} onChange={event=>{const files=Array.from(event.currentTarget.files||[]);event.currentTarget.value='';if(files.length)void importFiles(files);}}/>
   <button type="button" className={'quiz-import-dropzone'+(dragging?' is-dragging':'')} data-testid="quiz-import-dropzone" disabled={working} onClick={()=>input.current?.click()} onDragEnter={dragEnter} onDragOver={dragOver} onDragLeave={dragLeave} onDragEnd={resetDrag} onDrop={drop}>
    {working?<Loader2 size={28} className="quiz-import-spinner" aria-hidden="true"/>:<Upload size={28} aria-hidden="true"/>}<strong>{working?t('quiz.importing'):text('选择 ZIP 文件','Choose ZIP file')}</strong><span>{text('也可将文件拖到这里','Or drag and drop it here')}</span><small>ZIP · 20 MB max · {text('一次一个文件','One file at a time')}</small>
@@ -43,10 +43,10 @@ export default function QuizImportDialog({language,disabled=false,onImport,onClo
     <li>{text('把提示词给 AI，注明年级、课程体系（如 SPM 或 IGCSE）、科目、主题和题目语言。有参考资料也可以一并提供。','Give your AI the prompt, grade, curriculum (such as SPM or IGCSE), subject, topic and question languages. Reference material is optional.')}</li>
     <li>{text('可选华文、英文、马来文，或明确指定多种，例如「英文和马来文」。资料缺漏时，AI 应先提问。','Choose Chinese, English, Malay, or an explicit combination such as English and Malay. The AI should ask for any missing details first.')}</li>
     <li>{text('原创题需要图表或示意图时，可以让 AI 生成。检查图中的标注、数值和单位是否与题目及答案一致。','For original questions, the AI can generate diagrams or charts where needed. Check that the labels, values and units match the question and answer.')}</li>
-    <li>{text('导入 ZIP 后，检查自动带入的分类、各语言题目和答案，再保存草稿。解题步骤可选填。','Review the imported classification, language versions and answers before saving the draft. Worked solutions are optional.')}</li>
+    <li>{text('导入 ZIP 后，检查自动带入的分类、各语言题目和答案，再保存草稿。主观题讲解用「模式：主观题讲解」，每题需有解题步骤或解法图片。','Review the draft before saving. Use the worked-solutions mode in the template and include steps or a solution image for each question.')}</li>
    </ol>
    <pre aria-label={text('ZIP 文件结构','ZIP structure')}>questions.txt{'\n'}images/  ({text('选填','optional')})</pre>
-   <div className="quiz-import-downloads"><a href="/downloads/tickminder-quiz-ai-prompt.txt" download data-testid="quiz-import-prompt-download"><Download size={16} aria-hidden="true"/>{text('下载 AI 提示词','Download AI prompt')}</a><a href="/downloads/tickminder-quiz-example.zip" download data-testid="quiz-import-sample-download"><Download size={16} aria-hidden="true"/>{text('示例 ZIP','Example ZIP')}</a></div>
+   <div className="quiz-import-downloads"><a href="/downloads/tickminder-quiz-ai-prompt.txt" download data-testid="quiz-import-prompt-download"><Download size={16} aria-hidden="true"/>{text('下载 AI 提示词','Download AI prompt')}</a><a href="/downloads/tickminder-quiz-example.zip" download data-testid="quiz-import-sample-download"><Download size={16} aria-hidden="true"/>{text('选择题示例 ZIP','Multiple-choice example ZIP')}</a><a href="/downloads/ticklearn-worked-quiz-example.zip" download><Download size={16} aria-hidden="true"/>{text('主观题讲解示例 ZIP','Worked solutions example ZIP')}</a></div>
   </div></details>
  </>;
  if(page)return <section className="quiz-import-dialog tikquiz-form-page" data-testid="quiz-import-dialog"><button type="button" className="tikquiz-form-back" disabled={working} onClick={onClose}>{t('quiz.back')}</button>{body}</section>;
