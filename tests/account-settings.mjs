@@ -304,20 +304,67 @@ const www='https://www.tickminder.com', apex='https://tickminder.com', study='ht
 const learn='https://learn.tickminder.com';
 const {tickLearnAccountIssue}=await load('lib/ticklearn-access.ts');
 const gameTarget=game.catalogOrigin+'/?lang=en';
-env.WATCH_PREVIEW_APP_ALIASES=study;
-for (const [id,issue] of [['pending','pending'], ['initial','setup']]) {
-  await login(id);
-  assert.equal(tickLearnAccountIssue(await currentIdentity()),issue);
-  const gameEntry=await gameEntryApi.GET(new Request(study+'/api/ticklearn/game?'+new URLSearchParams({next:gameTarget})));
-  assert.equal(gameEntry.status,303);
-  const access=new URL(gameEntry.headers.get('location'));
-  assert.equal(access.origin+access.pathname,study+'/ticklearn/access');
-  assert.equal(access.searchParams.get('next'),gameTarget);
-  const playEntry=await playRoute.GET(new Request(study+'/api/watch-preview/authorize?'+new URLSearchParams({challenge:watch.watchToken(),learn:'1',lang:'en'})),{params:Promise.resolve({action:'authorize'})});
-  assert.equal(playEntry.status,303);
-  assert.equal(new URL(playEntry.headers.get('location')).pathname,'/ticklearn/access');
-}
+env.WATCH_PREVIEW_APP_ALIASES=study+','+www;
+const gameEntryFrom=origin=>gameEntryApi.GET(new Request(origin+'/api/ticklearn/game?'+new URLSearchParams({next:gameTarget})));
+const playEntryFrom=origin=>playRoute.GET(new Request(origin+'/api/watch-preview/authorize?'+new URLSearchParams({challenge:watch.watchToken(),learn:'1',lang:'en'})),{params:Promise.resolve({action:'authorize'})});
+const quizzesApi=await load('app/api/quizzes/route.ts');
+const practiceApi=await load('app/api/quiz-practice/route.ts');
+const {readTickLearnDashboard}=await load('lib/ticklearn-dashboard.ts');
+sqlite.prepare("UPDATE accounts SET activated_at=NULL,pending_expires_at=? WHERE id='pending'")
+  .run(new Date(Date.now()+86400000).toISOString());
+env.TICKLEARN_CONTENT_TIERS='1';
+await login('pending');
+assert.equal(tickLearnAccountIssue(await currentIdentity()),'pending');
+assert.equal(tickLearnAccountIssue(await currentIdentity(),true),null);
+const learnAuth=await authRoute.GET(new Request(study+'/api/auth'));
+assert.equal((await learnAuth.json()).account.role,'learner');
+const minderAuth=await authRoute.GET(new Request(www+'/api/auth'));
+assert.equal((await minderAuth.json()).account.role,'pending','business account remains pending');
+assert.equal((await quizzesApi.GET(new Request(study+'/api/quizzes?bank=1'))).status,200);
+assert.equal((await quizzesApi.GET(new Request(www+'/api/quizzes?bank=1&learn=1'))).status,403);
+assert.equal((await practiceApi.GET(new Request(study+'/api/quiz-practice'))).status,200);
+assert.equal((await practiceApi.GET(new Request(www+'/api/quiz-practice'))).status,403);
+assert.equal((await readTickLearnDashboard()).completed,0);
+assert.equal(new URL((await gameEntryFrom(www)).headers.get('location')).pathname,'/ticklearn/access');
+assert.equal(new URL((await playEntryFrom(www)).headers.get('location')).pathname,'/ticklearn/access');
 
+const pendingGameEntry=await gameEntryFrom(study);
+assert.equal(new URL(pendingGameEntry.headers.get('location')).pathname,'/enter');
+const pendingGamePage=await game.tickGameCatalogRoute(new Request(pendingGameEntry.headers.get('location')),env.TICKGAME_ASSETS);
+assert.equal(pendingGamePage.status,303);
+const pendingGameCookie=pendingGamePage.headers.getSetCookie()[0].split(';')[0].split('=')[1];
+assert.equal(await game.tickGameCatalogAccess(pendingGameCookie),'free');
+
+const pendingPlayEntry=await playEntryFrom(study);
+assert.equal(new URL(pendingPlayEntry.headers.get('location')).pathname,'/api/watch-preview/redeem');
+const pendingViewer=await watch.currentWatchViewer(true);
+assert.equal(pendingViewer.role,'learner');
+const pendingChallenge=watch.watchToken();
+const pendingPlayToken=await watch.redeemWatchHandoff(await watch.issueWatchHandoff(pendingViewer,pendingChallenge),pendingChallenge);
+const pendingPlayRequest=new Request(env.WATCH_PREVIEW_ORIGIN,{headers:{cookie:watch.WATCH_COOKIE+'='+pendingPlayToken}});
+assert(watch.watchFreeViewer(await watch.currentWatchSession(pendingPlayRequest)));
+
+sqlite.prepare("UPDATE accounts SET pending_expires_at=? WHERE id='pending'").run(new Date(Date.now()-86400000).toISOString());
+assert.equal(await watch.currentWatchSession(pendingPlayRequest),null,'expired account cannot keep Play access');
+assert.equal(await game.tickGameCatalogAccess(pendingGameCookie),null,'expired account cannot keep Game access');
+assert.equal((await quizzesApi.GET(new Request(study+'/api/quizzes?bank=1'))).status,401);
+sqlite.prepare("UPDATE accounts SET activated_at=? WHERE id='pending'").run(now);
+delete env.TICKLEARN_CONTENT_TIERS;
+
+await login('initial');
+assert.equal(tickLearnAccountIssue(await currentIdentity(),true),'setup','temporary password still requires a change');
+assert.equal(new URL((await gameEntryFrom(study)).headers.get('location')).pathname,'/ticklearn/access');
+assert.equal(new URL((await playEntryFrom(study)).headers.get('location')).pathname,'/ticklearn/access');
+for (const [id, role] of [['alpha','student'], ['teacher','teacher'], ['admin','admin'], [free.id,'learner']]) {
+  await login(id);
+  for (const origin of [study,www]) {
+    const result=await authRoute.GET(new Request(origin+'/api/auth'));
+    assert.equal((await result.json()).account.role,role);
+  }
+}
+await login(free.id);
+const {currentBusinessAccount}=await load('lib/auth.ts');
+assert.equal(await currentBusinessAccount(),null,'a free registration cannot create a business identity');
 delete env.WATCH_PREVIEW_APP_ALIASES;
 
 const logoutRequest=(origin,target,method='DELETE')=>new Request(target+'/api/auth',{

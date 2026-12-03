@@ -1,11 +1,12 @@
 import {tickLearnContentTiers} from './ticklearn-tiers';
 import {env} from 'cloudflare:workers';
-import {currentBusinessAccount, hashToken} from './auth';
+import {currentBusinessAccount,currentIdentity, hashToken} from './auth';
 import {boundAccountSessionHash} from './account-session';
 import {adminAuthority} from './admin-authority';
 import {isOwnerAccount, OWNER_EMAIL} from './owner';
 import {watchVideoCursor, watchVideoFields, watchVideoFilters, type WatchVideo} from './watch-preview-video';
 import {currentTickLearnWatchViewer} from './ticklearn-account';
+import {unexpiredPendingAccountSql} from './account-lifecycle';
 import {DEFAULT_GROUP_ID} from './group-data';
 import {malaysiaDayStart, tickLearnFreeDailyVideoLimit, tickLearnFreeUnlimited, tickLearnFreeVideoLimit} from './ticklearn-free';
 import {tickLearnSignupReason} from './ticklearn-routes';
@@ -71,9 +72,11 @@ export async function openFreeWatchVideo(accountId: string, videoId: string, at 
 export type WatchViewer = {groupId: string; accountId: string; name: string; role: 'admin' | 'teacher' | 'student' | 'learner'; tickLearn?:number; premium?:number};
 export const watchFreeViewer = (viewer: WatchViewer) => viewer.role==='learner' && !viewer.premium;
 
-export async function currentWatchViewer(): Promise<(WatchViewer & {sourceHash:string}) | null> {
-  const actor = await currentBusinessAccount();
-  if (!actor?.groupId) return currentTickLearnWatchViewer();
+export async function currentWatchViewer(learning = false): Promise<(WatchViewer & {sourceHash:string}) | null> {
+  const identity = await currentIdentity();
+  if (learning && identity?.account.role === 'pending') return currentTickLearnWatchViewer(identity, true);
+  const actor = await currentBusinessAccount(identity);
+  if (!actor?.groupId) return currentTickLearnWatchViewer(identity);
   const role = actor.role;
   if (role !== 'teacher' && role !== 'student' && role !== 'admin') return null;
   const allowed = role !== 'admin' || isOwnerAccount(actor) || (await adminAuthority(actor, actor.groupId)).isGroupChief;
@@ -91,7 +94,7 @@ const linkedViewer = `
  AND a.disabled_at IS NULL
  AND NOT EXISTS(SELECT 1 FROM local_credentials lc WHERE lc.account_id=a.id AND lc.must_change_password=1)
  AND ((a.group_id=g.id AND a.role IN ('teacher','student'))
-      OR (a.group_id IS NULL AND a.role='learner' AND g.id='${DEFAULT_GROUP_ID}')
+      OR (g.id='${DEFAULT_GROUP_ID}' AND ((a.group_id IS NULL AND a.role='learner') OR ${unexpiredPendingAccountSql('a')}))
       OR (a.role='admin' AND ((a.group_id=g.id AND g.chief_admin_id=a.id)
         OR (lower(trim(a.email))=? AND substr(a.id,1,6)<>'local:'))))
 `;
@@ -124,8 +127,8 @@ export async function redeemWatchHandoff(token: string, challenge: string) {
 export async function currentWatchSession(request: Request) {
   const token = watchCookie(request, WATCH_COOKIE);
   if (!validWatchToken(token)) return null;
-  return db().prepare(`SELECT w.group_id AS groupId,a.id AS accountId,a.name,a.role,
-    (a.activation_reason='${tickLearnSignupReason}') AS tickLearn${tickLearnContentTiers()?", (a.ticklearn_tier='premium') AS premium":''}
+  return db().prepare(`SELECT w.group_id AS groupId,a.id AS accountId,a.name,CASE WHEN a.role='pending' THEN 'learner' ELSE a.role END AS role,
+    (a.role='pending' OR a.activation_reason='${tickLearnSignupReason}') AS tickLearn${tickLearnContentTiers()?", (a.role='learner' AND a.ticklearn_tier='premium') AS premium":''}
     FROM watch_preview_sessions w JOIN sessions current_session ON current_session.token_hash=w.source_hash
     JOIN accounts a ON a.id=current_session.account_id
     WHERE w.token_hash=? AND w.purpose='watch' AND w.expires_at>? AND EXISTS(SELECT 1 ${linkedViewer})`)

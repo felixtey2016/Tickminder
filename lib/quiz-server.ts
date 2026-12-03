@@ -1,7 +1,7 @@
 import {reportUnexpectedError} from './diagnostics-server';
 import {requireAdminPermission,hasAdminPermission,adminPermissionStatements,adminPermissionPredicate,adminPermissionFailure} from '@/lib/admin-permission-access';
-import {currentBusinessAccount,type Account} from '@/lib/auth';
-import {currentTickLearnAccount} from '@/lib/ticklearn-account';
+import {currentBusinessAccount,currentIdentity,type Account} from '@/lib/auth';
+import {tickLearnAccountForIdentity} from '@/lib/ticklearn-account';
 import {learningDb} from '@/lib/learning-server';
 import {requireGroup} from '@/lib/group-data';
 import {isOwnerAccount} from '@/lib/owner';
@@ -15,10 +15,15 @@ import {quizPublicVersionSql,quizSharedAccess,quizCreatorSql} from '@/lib/quiz-s
 import {updateQuizSharing} from '@/lib/quiz-sharing';
 export const quizHeaders={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 export function quizResponse(data:unknown,status=200){return Response.json(data,{status,headers:quizHeaders});}
-export async function quizActor(allowStudent=false){
- const a=await currentBusinessAccount();
+export async function quizActor(allowStudent=false, learning=false){
+ const identity=await currentIdentity();
+ if(allowStudent && learning && identity?.account.role==='pending'){
+  const learner=await tickLearnAccountForIdentity(identity,true);
+  if(learner)return learner;
+ }
+ const a=await currentBusinessAccount(identity);
  if(!a){
-  const learner=allowStudent ? await currentTickLearnAccount() : null;
+  const learner=allowStudent ? await tickLearnAccountForIdentity(identity) : null;
   if(learner)return learner;
   throw new QuizError('quiz.signIn',401);
  }

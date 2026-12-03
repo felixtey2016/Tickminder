@@ -12,7 +12,8 @@ export async function GET(request:Request) {
   const language = destination.searchParams.get('lang')==='en' ? 'en' : 'zh';
   const identity = await currentIdentity();
   if(!identity)return Response.redirect(tickLearnAuthLink(destination,language),303);
-  if(tickLearnAccountIssue(identity)) {
+  const learning = url.origin === tickLearnStudyOrigin;
+  if(tickLearnAccountIssue(identity, learning)) {
     return new Response(null,{status:303,headers:{...headers,Location:tickLearnAccessLink(url.origin,destination,language)}});
   }
   destination.searchParams.delete('minder');
@@ -21,7 +22,7 @@ export async function GET(request:Request) {
     destination.searchParams.delete('learn');
     destination.searchParams.set('minder',minderOrigin);
   }
-  if(url.origin===tickLearnStudyOrigin)destination.searchParams.set('learn','1');
+  if(learning)destination.searchParams.set('learn','1');
   const administrator = destination.searchParams.get('learn')!=='1' && identity.account.role==='admin' && (await currentBusinessAccount())?.role==='admin';
   const entry=await openTickGameCatalog(language,identity.account,administrator?'admin':'reader',destination);
   if(!entry)return new Response(null,{status:503,headers});

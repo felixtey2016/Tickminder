@@ -1,3 +1,4 @@
+import {unexpiredPendingAccountSql} from './account-lifecycle';
 import {tickLearnContentTiers} from './ticklearn-tiers';
 import {builtinTickGame,tickLearnGameIsFree} from './ticklearn-game-access';
 import {env} from 'cloudflare:workers';
@@ -135,7 +136,7 @@ const catalogTokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const catalogSessionActive = `EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.account_id
   WHERE s.token_hash=c.source_hash AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.disabled_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM local_credentials l WHERE l.account_id=a.id AND l.must_change_password=1)
-  AND ((c.access='admin' AND a.role='admin') OR (c.access='reader' AND a.role IN ('admin','teacher','student','parent','learner'))))`;
+  AND ((c.access='admin' AND a.role='admin') OR (c.access='reader' AND (a.role IN ('admin','teacher','student','parent','learner') OR ${unexpiredPendingAccountSql('a')}))))`;
 
 export async function openTickGameCatalog(language:'en'|'zh', account:Account, access:'admin'|'reader'='admin', destination?:URL) {
   const database=env.DB, sourceHash=boundAccountSessionHash(account);
@@ -155,7 +156,7 @@ export async function openTickGameCatalog(language:'en'|'zh', account:Account, a
 export async function tickGameCatalogAccess(value?: string) {
   const database=env.DB;
   if(!database||!value||!catalogTokenPattern.test(value))return null;
-  const access=tickLearnContentTiers()?"CASE WHEN access='reader' AND EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=c.source_hash AND a.role='learner' AND a.ticklearn_tier='free') THEN 'free' ELSE access END":"access";
+  const access=tickLearnContentTiers()?"CASE WHEN access='reader' AND EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=c.source_hash AND (a.role='pending' OR (a.role='learner' AND a.ticklearn_tier='free'))) THEN 'free' ELSE access END":"access";
   const row=await database.prepare(`SELECT ${access} AS access FROM tickgame_catalog_sessions c WHERE token_hash=?
     AND purpose='catalog' AND expires_at>? AND ${catalogSessionActive}`)
     .bind(await hashToken(value),Math.floor(Date.now()/1000)).first<{access:'free'|'reader'|'admin'}>();

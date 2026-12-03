@@ -1,3 +1,4 @@
+import {tickLearnStudyOrigin} from '@/lib/ticklearn-routes';
 import {requireAdminPermission,hasAdminPermission,adminPermissionPredicate} from '@/lib/admin-permission-access';
 import {deleteQuiz,quizManager,quizCanDelete} from '@/lib/quiz-delete';
 import {isOwnerAccount} from '@/lib/owner';
@@ -15,7 +16,7 @@ type Facets={subjects:string[];levels:string[];chapters:{code:string;title:strin
 type Card={id:string;groupId:string;ownerId:string;visibility:string;sharingMode:string;sharingRevision:number;bank:number;sharedRevision:number|null;updatedAt:string;createdAt:string;creator:string;organisation:string;canEdit:number;title:string;subject:string;exam:string;grade:string|null;topic:string|null;year:number|null;difficulty:string;questionCount:number;totalScore:number;mode:QuizContent['mode']|null;bankKind:'creator'|'platform';catalog_json:string|null};
 
 export async function GET(request:Request){try{
- const actor=await quizActor(true);await requireAdminPermission(actor,'quizzes.view');
+ const actor=await quizActor(true,new URL(request.url).origin===tickLearnStudyOrigin);await requireAdminPermission(actor,'quizzes.view');
  const url=new URL(request.url),id=url.searchParams.get('id'),bank=url.searchParams.get('bank')==='1',manage=url.searchParams.get('manage')==='1',manager=await quizManager(actor);
  const reader=['student','parent','learner'].includes(actor.role);
  if(manage&&(!manager||reader||bank))throw new QuizError('quiz.forbidden',403);

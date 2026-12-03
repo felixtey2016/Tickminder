@@ -1,9 +1,10 @@
 import type {Metadata} from 'next';
+import {headers} from 'next/headers';
 import {notFound, redirect} from 'next/navigation';
 import {tickLearnAccountIssue} from '@/lib/ticklearn-access';
 import {TickLearnAccessStatus} from '../ticklearn-access-status';
 import {currentIdentity} from '@/lib/auth';
-import {tickLearnAuthLink, tickLearnContinue, tickLearnLanguage, tickLearnReturn, tickMinderEntry, tickMinderEntryQuery, tickMinderApexOrigin, tickLearnAccountOrigin} from '@/lib/ticklearn-routes';
+import {tickLearnAuthLink, tickLearnContinue, tickLearnLanguage, tickLearnReturn, tickMinderEntry, tickMinderEntryQuery, tickMinderApexOrigin, tickLearnAccountOrigin, tickLearnStudyOrigin} from '@/lib/ticklearn-routes';
 import {readTickLearnDashboard} from '@/lib/ticklearn-dashboard';
 import {TickLearnPortal} from '../ticklearn-portal';
 
@@ -23,7 +24,11 @@ export default async function Page({params, searchParams}: {
   const googleBridge = (screen === 'login' || screen === 'signup') && query.google === '1';
   const identity = googleBridge ? null : await currentIdentity();
   if ((privateScreen || screen === 'access') && !identity) redirect(tickLearnAuthLink(destination, language));
-  const issue = identity ? tickLearnAccountIssue(identity) : null;
+  const learning = screen !== 'access' || (await headers()).get('host') === new URL(tickLearnStudyOrigin).host;
+  const issue = identity ? tickLearnAccountIssue(identity, learning) : null;
+  if (screen === 'access' && learning && identity?.account.role === 'pending' && !issue) {
+    redirect(tickLearnContinue(destination).href);
+  }
   if (identity && (screen === 'access' || issue)) {
     const entry = minderEntry ?? tickMinderEntry(destination.searchParams.get('minderFrom'));
     return <TickLearnAccessStatus issue={issue || 'unavailable'} destination={destination.href} language={language}

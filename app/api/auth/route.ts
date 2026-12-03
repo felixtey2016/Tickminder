@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { eq, inArray } from "drizzle-orm";
-import {tickLearnGoogleCookie,tickLearnSessionOrigins} from "@/lib/ticklearn-routes";
+import {tickLearnGoogleCookie,tickLearnSessionOrigins,tickLearnStudyOrigin} from "@/lib/ticklearn-routes";
 import { getDb } from "@/db";
 import { accounts, googleIdentities, localCredentials, loginAttempts, sessions } from "@/db/schema";
 import { StaleSessionCredentialError, createSession, currentIdentity, hashToken, verifyGoogleCredential, type Account } from "@/lib/auth";
@@ -18,11 +18,14 @@ import { StudentContactError, studentContactRequired } from "@/lib/student-conta
 import { normalizeTickLearnPhone } from '@/lib/ticklearn-phone';
 import { GOOGLE_LINK_PROMPT_SKIPPED, googleLinkOnboardingEligible } from "@/lib/google-link-onboarding";
 import {watchPreviewConfig, watchPreviewEntry} from "@/lib/watch-preview-config";
-import {isTickLearnAccount} from '@/lib/ticklearn-account';
+import {isTickLearnAccount,pendingTickLearnAccount} from '@/lib/ticklearn-account';
 import {readTickLearnTier,tickLearnContentTiers} from '@/lib/ticklearn-tiers';
 import {tickLearnFreeDailyLimit,tickLearnFreeQuizLimit,tickLearnFreeUnlimited} from '@/lib/ticklearn-free';
 
 async function authPayload(request: Request, account: Account | null | undefined, local: {username: string; mustChangePassword?: boolean | number} | null | undefined, google: {email: string} | null | undefined) {
+  if (account?.role === 'pending' && !local?.mustChangePassword && request && new URL(request.url).origin === tickLearnStudyOrigin) {
+    account = pendingTickLearnAccount(account) ?? account;
+  }
   const group=account?await selectedGroup(account):null;
   const hierarchy=account&&group?await adminAuthority(account,group.id):{isGroupChief:false,canManageAdministrators:false};
   const permission=account?.role==="admin"&&group?await adminPermissionContext(transferAccountSession(account,{...account,groupId:group.id})):null;

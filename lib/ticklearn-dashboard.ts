@@ -35,7 +35,7 @@ export function spmPeriod(at: number) {
 }
 
 export async function readTickLearnDashboard(at = Date.now()): Promise<TickLearnDashboardData> {
-  const actor = await quizActor(true);
+  const actor = await quizActor(true, true);
   const db = learningDb();
   const scope = 'group_id=? AND account_id=? AND assignment_id IS NULL';
   const group = actor.groupId;

@@ -12,6 +12,7 @@ import {practiceQuestions,shuffledQuizItems} from '@/lib/quiz-sampling';
 import {quizSharedAccess,quizCreatorSql} from '@/lib/quiz-sharing-access';
 import {DEFAULT_GROUP_ID} from '@/lib/group-data';
 import {malaysiaDayStart,tickLearnFreeDailyLimit,tickLearnFreeUnlimited} from '@/lib/ticklearn-free';
+import {unexpiredPendingAccountSql} from './account-lifecycle';
 import {tickLearnSignupReason} from '@/lib/ticklearn-routes';
 import type {PracticeAttempt,PracticeAttemptSummary,PracticeAssignment,PracticeResult,PracticeTargetOptions,PracticeState,PracticeEvent,QuizAssignmentSettings,PracticeRecipient} from '@/lib/quiz-practice-types';
 
@@ -22,9 +23,21 @@ type Order={questions:string[];options:Record<string,string[]>};
 const invalid=(key='quiz.invalidFields'):never=>{throw new QuizError(key);};
 function id(value:unknown){return typeof value==='string'&&/^[a-zA-Z0-9_-]{16,100}$/.test(value)?value:invalid();}
 function group(a:Account){if(!a.groupId)throw new QuizError('quiz.forbidden',403);return a.groupId;}
-export const practiceAuthority=`EXISTS(SELECT 1 FROM accounts live JOIN tuition_groups live_group ON live_group.id=? AND live_group.active=1 WHERE live.id=? AND live.role=? AND live.disabled_at IS NULL AND (live.group_id=? OR ?=1 OR (live.role='learner' AND live.group_id IS NULL AND live_group.id='${DEFAULT_GROUP_ID}')) AND coalesce(live.teacher_name,'')=? AND coalesce(live.student_name,'')=? AND NOT EXISTS(SELECT 1 FROM local_credentials cred WHERE cred.account_id=live.id AND cred.must_change_password=1) AND (live.role IN('admin','parent','learner') OR live.role='teacher' AND EXISTS(SELECT 1 FROM teachers t WHERE t.group_id=live_group.id AND t.name=live.teacher_name AND t.active=1) OR live.role='student' AND EXISTS(SELECT 1 FROM students s WHERE s.group_id=live_group.id AND s.name=live.student_name AND s.active=1)))`;
-export function practiceAuthorityValues(a:Account){return [group(a),a.id,a.role,group(a),isOwnerAccount(a)?1:0,a.teacherName||'',a.studentName||''];}
-export async function practiceActor(){const a=await quizActor(true);if(!await learningDb().prepare(`SELECT 1 WHERE ${practiceAuthority}`).bind(...practiceAuthorityValues(a)).first())throw new QuizError('quiz.forbidden',403);return a;}
+export const practiceAuthority=`EXISTS(
+  SELECT 1 FROM accounts live JOIN tuition_groups live_group ON live_group.id=? AND live_group.active=1
+  WHERE live.id=? AND live.disabled_at IS NULL
+    AND NOT EXISTS(SELECT 1 FROM local_credentials cred WHERE cred.account_id=live.id AND cred.must_change_password=1)
+    AND (
+      (live.role=? AND (live.group_id=? OR ?=1 OR (live.role='learner' AND live.group_id IS NULL AND live_group.id='${DEFAULT_GROUP_ID}'))
+        AND coalesce(live.teacher_name,'')=? AND coalesce(live.student_name,'')=?
+        AND (live.role IN('admin','parent','learner')
+          OR live.role='teacher' AND EXISTS(SELECT 1 FROM teachers t WHERE t.group_id=live_group.id AND t.name=live.teacher_name AND t.active=1)
+          OR live.role='student' AND EXISTS(SELECT 1 FROM students s WHERE s.group_id=live_group.id AND s.name=live.student_name AND s.active=1)))
+      OR (?='learner' AND live_group.id='${DEFAULT_GROUP_ID}' AND ${unexpiredPendingAccountSql('live')})
+    )
+)`;
+export function practiceAuthorityValues(a:Account){return [group(a),a.id,a.role,group(a),isOwnerAccount(a)?1:0,a.teacherName||'',a.studentName||'',a.role];}
+export async function practiceActor(learning=false){const a=await quizActor(true,learning);if(!await learningDb().prepare(`SELECT 1 WHERE ${practiceAuthority}`).bind(...practiceAuthorityValues(a)).first())throw new QuizError('quiz.forbidden',403);return a;}
 
 // Allocation follows current group and active teacher/roster relationships.
 // The subject of a Quiz is content metadata, never a teacher permission.

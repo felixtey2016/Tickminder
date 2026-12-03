@@ -251,12 +251,34 @@ try {
  assert.deepEqual(onlyFree.data.items.map(item=>item.id),[workedId]);
  assert.equal((await catalogGet('?bank=1&preview=1&id='+locked,learner)).status,404,'free direct links enforce the content gate');
  assert.equal((await post({action:'start',quizId:locked,operationId:op()},learner)).status,404,'free accounts cannot start premium quizzes');
+ const pendingViewer=account('pending-study-0001','pending','Public study account',other);
+ const {tickLearnStudyOrigin}= (await load('lib/ticklearn-routes.ts')).module;
+ const studyPost=async data=>{
+  actor=pendingViewer;
+  const response=await route.POST(new Request(tickLearnStudyOrigin+'/api/quiz-practice',{method:'POST',headers:{origin:tickLearnStudyOrigin,'content-type':'application/json'},body:JSON.stringify(data)}));
+  return {status:response.status,data:await response.json()};
+ };
+ assert.equal((await studyPost({action:'start',quizId:locked,operationId:op()})).status,404,'pending accounts cannot start premium quizzes');
+ const restricted=await catalogRoute.GET(new Request(tickLearnStudyOrigin+'/api/quizzes?bank=1&preview=1&id='+locked));
+ assert.equal(restricted.status,404,'pending accounts cannot preview premium quizzes');
+ const draft=await catalogRoute.GET(new Request(tickLearnStudyOrigin+'/api/quizzes?bank=1&preview=1&id='+importBody.id));
+ assert.equal(draft.status,404,'pending accounts cannot see teacher drafts');
+ assert.equal((await post({action:'start',quizId:locked,operationId:op()},pendingViewer)).status,403,'the business host does not grant pending users learner access');
+
  assert.equal((await updateTier('premium')).status,200);
  assert.equal((await catalogGet('?bank=1&preview=1&id='+locked,learner)).status,200);
  assert.equal((await catalogGet('?bank=1&preview=1&id='+importBody.id,learner)).status,404,'premium does not expose drafts');
  assert.equal((await updateTier('free')).status,200);
  assert.equal((await catalogGet('?bank=1&preview=1&id='+locked,learner)).status,404,'tier changes take effect in a live session');
  sqlite.prepare('UPDATE quizzes SET ticklearn_free=1 WHERE id=?').run(locked);
+ const pendingAttempt=await studyPost({action:'start',quizId:locked,operationId:op()});
+ assert.equal(pendingAttempt.status,200,JSON.stringify(pendingAttempt.data));
+ const pendingRow=sqlite.prepare('SELECT group_id,student_name,assignment_id FROM quiz_practice_attempts WHERE id=?').get(pendingAttempt.data.attempt.id);
+ assert.equal(pendingRow.group_id,'next-genn-edu');
+ assert.equal(pendingRow.student_name,null);
+ assert.equal(pendingRow.assignment_id,null);
+ assert.equal((await studyPost({action:'grade',attemptId:pendingAttempt.data.attempt.id,operationId:op()})).status,403,'free learners cannot grade');
+
  assert.equal((await post({action:'start',quizId:locked,operationId:op()},learner)).status,200,'free access has no daily attempt cap');
  const gameAccess=(await load('lib/ticklearn-game-access.ts')).module;
  const testGame={id:'test-game',version:'1',freeAccess:false};

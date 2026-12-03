@@ -12,3 +12,10 @@ export function pendingExpired(account: Lifecycle, now = new Date().toISOString(
 export function lifecycleView(account: Lifecycle) {
   return { assignmentStatus: isPendingAssignment(account) ? "PENDING_ASSIGNMENT" : "ACTIVE", pendingExpiresAt: isPendingAssignment(account) ? account.pendingExpiresAt || null : null, activatedAt: account.activatedAt || null };
 }
+
+// SQL equivalent of the pending-account lifetime check for live session guards.
+export function unexpiredPendingAccountSql(account: string) {
+  return `(${account}.role='pending' AND NOT (
+    coalesce(${account}.activated_at,'')='' AND coalesce(${account}.teacher_name,'')='' AND coalesce(${account}.student_name,'')=''
+    AND coalesce(${account}.pending_expires_at,'')<>'' AND ${account}.pending_expires_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')))`;
+}

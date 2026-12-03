@@ -1,3 +1,4 @@
+import {tickLearnStudyOrigin} from '@/lib/ticklearn-routes';
 import {accountSessionPredicate} from '@/lib/account-session';
 import {cleanupRevokedQuizUpload} from '@/lib/quiz-image-storage';
 import {hasAdminPermission,requireAdminPermission,adminPermissionPredicate} from '@/lib/admin-permission-access';
@@ -47,7 +48,7 @@ export async function POST(request:Request){try{
  await bucket.put(objectKey,bytes,{httpMetadata:{contentType:mime}});const ready=await db.prepare(`UPDATE quiz_images SET status='ready' WHERE id=? AND group_id=? AND owner_id=? AND sha256=? AND ${authority}`).bind(id,actor.groupId,actor.id,hash,...authorityValues).run();if(!ready.meta.changes){await cleanupRevokedQuizUpload(actor,id,objectKey);throw new QuizError('quiz.forbidden',403);}return quizResponse({id});
  }catch(e){return quizFailure(e);}}
 export async function GET(request:Request){try{
- const actor=await quizActor(true),id=new URL(request.url).searchParams.get('id')||'';if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw new QuizError('quiz.notFound',404);
+ const actor=await quizActor(true,new URL(request.url).origin===tickLearnStudyOrigin),id=new URL(request.url).searchParams.get('id')||'';if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw new QuizError('quiz.notFound',404);
  const permission=adminPermissionPredicate(actor,'quizzes.view'),shared=quizSharedAccess(actor);
  let file=await learningDb().prepare(`SELECT i.object_key,i.mime FROM quiz_images i WHERE i.id=? AND i.status='ready' AND (${permission.sql}) AND ((i.owner_id=? AND i.group_id=? AND ? IN('teacher','admin')) OR EXISTS(SELECT 1 FROM quiz_version_images l JOIN quiz_versions v ON v.id=l.version_id JOIN quizzes q ON q.id=v.quiz_id JOIN tuition_groups g ON g.id=q.group_id AND g.active=1 WHERE l.image_id=i.id AND q.deleted_at IS NULL AND q.public_blocked_at IS NULL AND ((q.group_id=? AND q.owner_id=? AND ? IN('teacher','admin') AND v.revision=q.revision) OR ${shared.sql})))`).bind(id,...permission.args,actor.id,actor.groupId,actor.role,actor.groupId,actor.id,actor.role,...shared.args).first<{object_key:string;mime:string}>();
  if(!file)file=await practiceImageFile(actor,id);

@@ -103,7 +103,7 @@ export async function GET(request: Request, {params}: Context) {
     if (action === 'authorize' && config.splitOrigin && config.appOrigins.has(url.origin)) {
       const challenge = url.searchParams.get('challenge');
       if (!validWatchToken(challenge)) return json({error:'invalidLink'},400);
-      const account = await currentWatchViewer();
+      const account = await currentWatchViewer(url.origin===tickLearnStudyOrigin);
       if (!account) {
         const destination = watchEntry(config,catalogParams,videoId,playlistId,playlistIndex,personal);
         if(await currentIdentity())return redirect(tickLearnAccessLink(url.origin,destination,lang));

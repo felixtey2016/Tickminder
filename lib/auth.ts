@@ -102,8 +102,8 @@ export async function currentAccount(): Promise<Account | null> {
 }
 
 // Business routes still enforce the initial password and Google account setup.
-export async function currentBusinessAccount(): Promise<Account | null> {
-  const identity = await currentIdentity();
+export async function currentBusinessAccount(verifiedIdentity?: Awaited<ReturnType<typeof currentIdentity>>): Promise<Account | null> {
+  const identity = verifiedIdentity === undefined ? await currentIdentity() : verifiedIdentity;
   if (!identity || identity.account.role === 'learner' || identity.local?.mustChangePassword || (!identity.local && identity.google)) return null;
   const group = await selectedGroup(identity.account);
   if (!group) return null;

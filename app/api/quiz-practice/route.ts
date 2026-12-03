@@ -1,9 +1,10 @@
+import {tickLearnStudyOrigin} from '@/lib/ticklearn-routes';
 import {QuizError} from '@/lib/quiz';
 import {quizFailure,quizResponse,quizRequestBytes} from '@/lib/quiz-server';
 import {practiceActor,practiceState,practiceTargets,getPracticeAttempt,startPractice,assignPractice,updatePractice,gradePractice,withdrawPractice,releasePractice,accommodatePractice,discardPractice} from '@/lib/quiz-practice';
 import {quizAnalytics} from '@/lib/quiz-analytics';
 export async function GET(request:Request){try{
- const actor=await practiceActor(),url=new URL(request.url),attemptId=url.searchParams.get('attemptId');
+ const actor=await practiceActor(new URL(request.url).origin===tickLearnStudyOrigin),url=new URL(request.url),attemptId=url.searchParams.get('attemptId');
  if(attemptId)return quizResponse(await getPracticeAttempt(actor,attemptId));
  if(url.searchParams.get('analytics')==='1')return quizResponse(await quizAnalytics(actor,url));
  if(url.searchParams.get('targets')==='1')return quizResponse(await practiceTargets(actor,url.searchParams.get('subject')||undefined));
@@ -11,7 +12,7 @@ export async function GET(request:Request){try{
 }catch(error){return quizFailure(error);}}
 export async function POST(request:Request){try{
  if(new URL(request.url).origin!==request.headers.get('origin'))throw new QuizError('quiz.forbidden',403);
- const actor=await practiceActor(),bytes=await quizRequestBytes(request,1000000);let data:Record<string,unknown>;
+ const actor=await practiceActor(new URL(request.url).origin===tickLearnStudyOrigin),bytes=await quizRequestBytes(request,1000000);let data:Record<string,unknown>;
  try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw new QuizError('quiz.invalidFields');}
  if(!data||typeof data!=='object'||Array.isArray(data))throw new QuizError('quiz.invalidFields');
  if(data.action==='start')return quizResponse(await startPractice(actor,data));
