@@ -12,11 +12,11 @@ if(!sqlite.prepare("SELECT 1 FROM pragma_table_info('quizzes') WHERE name='delet
 function statement(sql,values=[]){const execute=()=>{const st=sqlite.prepare(sql);return st.columns().length?{results:st.all(...values),meta:{changes:0}}:{results:[],meta:st.run(...values)};};return {bind:(...v)=>statement(sql,v),all:async()=>execute(),first:async()=>execute().results[0]||null,run:async()=>execute(),execute};}
 let beforeBatch=null;const db={prepare:statement,batch:async statements=>{if(beforeBatch){const f=beforeBatch;beforeBatch=null;f();}sqlite.exec('BEGIN');try{const results=statements.map(s=>s.execute());sqlite.exec('COMMIT');return results;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
 const objects=new Map(),bucket={get:async k=>objects.has(k)?{body:objects.get(k),size:objects.get(k).length}:null,put:async(k,b)=>objects.set(k,Buffer.from(b))};
-let actor=null;globalThis.__quizPracticeRuntime={learningDb:()=>db,rows:async(sql,...values)=>(await db.prepare(sql).bind(...values).all()).results,first:async(sql,...values)=>db.prepare(sql).bind(...values).first(),currentBusinessAccount:async()=>actor?.role==='learner'?null:actor,currentIdentity:async()=>actor?{account:actor,local:null,google:null}:null,pdfBucket:()=>bucket,pdfLimits:()=>({total:100000000}),isOwnerAccount:a=>a.id==='platform-owner-0001',operationHash:async x=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))).toString('hex')};
-const stub='data:text/javascript;base64,'+Buffer.from('export const {learningDb,rows,first,currentBusinessAccount,currentIdentity,pdfBucket,pdfLimits,OWNER_EMAIL,isOwnerAccount,operationHash}=globalThis.__quizPracticeRuntime;').toString('base64'),cache=new Map();
+let actor=null;globalThis.__quizPracticeRuntime={learningDb:()=>db,hashToken:async value=>value,rows:async(sql,...values)=>(await db.prepare(sql).bind(...values).all()).results,first:async(sql,...values)=>db.prepare(sql).bind(...values).first(),currentBusinessAccount:async()=>actor?.role==='learner'?null:actor,currentIdentity:async()=>actor?{account:actor,local:null,google:null}:null,pdfBucket:()=>bucket,pdfLimits:()=>({total:100000000}),isOwnerAccount:a=>a.id==='platform-owner-0001',operationHash:async x=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))).toString('hex')};
+const stub='data:text/javascript;base64,'+Buffer.from('export const {learningDb,hashToken,rows,first,currentBusinessAccount,currentIdentity,pdfBucket,pdfLimits,OWNER_EMAIL,isOwnerAccount,operationHash}=globalThis.__quizPracticeRuntime;').toString('base64'),cache=new Map();
 globalThis.__quizPracticeRuntime.OWNER_EMAIL='platform-owner@example.test';
 const runtimeFiles=new Set(['lib/auth.ts','lib/learning-server.ts','lib/owner.ts','lib/learning-operations.ts','lib/pdf-storage.ts']);
-const load=createFixtureLoader({runtimeUrl:stub,environmentUrl:'data:text/javascript,export const env={DB:globalThis.__quizPracticeRuntime.learningDb(),get TICKLEARN_FREE_UNLIMITED(){return globalThis.__quizPracticeRuntime.unlimited}};'});
+const load=createFixtureLoader({runtimeUrl:stub,environmentUrl:'data:text/javascript,export const env={DB:globalThis.__quizPracticeRuntime.learningDb(),get TICKLEARN_FREE_UNLIMITED(){return globalThis.__quizPracticeRuntime.unlimited},get TICKLEARN_CONTENT_TIERS(){return globalThis.__quizPracticeRuntime.tiers}};'});
 process.on('uncaughtException',error=>{console.error(error.name+': '+error.message);console.error(String(error.stack).split('\n').filter(s=>!s.includes('data:text/')).slice(0,9).join('\n'));process.exit(1);});
 const route=(await load('app/api/quiz-practice/route.ts')).module,server=(await load('lib/quiz-server.ts')).module,quiz=(await load('lib/quiz.ts')).module,images=(await load('app/api/quiz-images/route.ts')).module,practice=(await load('lib/quiz-practice.ts')).module,catalogRoute=(await load('app/api/quizzes/route.ts')).module;
 const now=new Date().toISOString(),g='practice-group-a',other='practice-group-b';
@@ -237,6 +237,58 @@ actor=learner;
 assert.equal((await adminUsers.GET(new Request(usersUrl))).status,403);
 actor={...tuition,groupId:other};
 assert.equal((await adminUsers.GET(new Request(usersUrl))).status,403,'other-group admins cannot read the TickLearn directory');
+actor=tuition;
+
+globalThis.__quizPracticeRuntime.tiers='1';
+try {
+ const updateTier=async tier=>{
+  actor=tuition;
+  return adminUsers.POST(new Request(usersUrl,{method:'POST',headers:{origin:'https://quiz.test'},
+    body:JSON.stringify({action:'setTier',id:learner.id,tier})}));
+ };
+ sqlite.prepare('UPDATE quizzes SET ticklearn_free=1 WHERE id=?').run(workedId);
+ const onlyFree=await catalogGet('?bank=1&worked=1',learner);
+ assert.deepEqual(onlyFree.data.items.map(item=>item.id),[workedId]);
+ assert.equal((await catalogGet('?bank=1&preview=1&id='+locked,learner)).status,404,'free direct links enforce the content gate');
+ assert.equal((await post({action:'start',quizId:locked,operationId:op()},learner)).status,404,'free accounts cannot start premium quizzes');
+ assert.equal((await updateTier('premium')).status,200);
+ assert.equal((await catalogGet('?bank=1&preview=1&id='+locked,learner)).status,200);
+ assert.equal((await catalogGet('?bank=1&preview=1&id='+importBody.id,learner)).status,404,'premium does not expose drafts');
+ assert.equal((await updateTier('free')).status,200);
+ assert.equal((await catalogGet('?bank=1&preview=1&id='+locked,learner)).status,404,'tier changes take effect in a live session');
+ sqlite.prepare('UPDATE quizzes SET ticklearn_free=1 WHERE id=?').run(locked);
+ assert.equal((await post({action:'start',quizId:locked,operationId:op()},learner)).status,200,'free access has no daily attempt cap');
+ const gameAccess=(await load('lib/ticklearn-game-access.ts')).module;
+ const testGame={id:'test-game',version:'1',freeAccess:false};
+ assert.equal(await gameAccess.tickLearnGameIsFree(testGame),false);
+ sqlite.prepare('INSERT INTO ticklearn_game_access(game_id,version,free) VALUES(?,?,?)').run(testGame.id,testGame.version,1);
+ assert.equal(await gameAccess.tickLearnGameIsFree(testGame),true);
+ assert.equal(await gameAccess.tickLearnGameIsFree({...testGame,version:'2'}),false);
+ const access=(await load('app/api/ticklearn/content-access/route.ts')).module;
+ const watch=(await load('lib/watch-preview-server.ts')).module;
+ const videoId=op(), secondVideo=op();
+ sqlite.prepare('INSERT INTO watch_preview_videos(id,group_id,youtube_id,title,category,subject,chapter,kind,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(videoId,'next-genn-edu','9C4a9dfPmDq','Access sample','','','','lesson',now);
+ sqlite.prepare('INSERT INTO watch_preview_videos(id,group_id,youtube_id,title,category,subject,chapter,kind,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(secondVideo,other,'1C4a9dfPmDq','Other group','','','','lesson',now);
+ const accessUrl='https://quiz.test/api/ticklearn/content-access';
+ const setVideo=async items=>access.POST(new Request(accessUrl,{method:'POST',headers:{origin:'https://quiz.test'},body:JSON.stringify({kind:'video',items,freeAccess:true})}));
+ assert.equal(await watch.watchVideoDetail('next-genn-edu',videoId,true),null);
+ assert(await watch.watchVideoDetail('next-genn-edu',videoId,false));
+ actor=learner;
+ assert.equal((await access.GET(new Request(accessUrl+'?kind=video'))).status,403);
+ assert.equal((await setVideo([{id:videoId,version:''}])).status,403);
+ actor=tuition;
+ assert.equal((await setVideo([{id:videoId,version:''},{id:secondVideo,version:''}])).status,409,'cross-group batch rolls back');
+ assert.equal(await watch.watchVideoDetail('next-genn-edu',videoId,true),null);
+ const videoPage=await access.GET(new Request(accessUrl+'?kind=video&q=Access'));
+ assert.equal(videoPage.status,200);
+ assert.deepEqual((await videoPage.json()).items.map(x=>x.id),[videoId]);
+ assert.equal((await setVideo([{id:videoId,version:''}])).status,200);
+ assert(await watch.watchVideoDetail('next-genn-edu',videoId,true));
+ const games=await access.GET(new Request(accessUrl+'?kind=game'));
+ assert.equal(games.status,200);
+ assert((await games.json()).items.some(item=>item.id===gameAccess.builtinTickGame.id));
+ console.log('TickLearn tiers: admin assignment, live downgrade, direct Quiz protection, unlimited practice and game version gating passed.');
+} finally {delete globalThis.__quizPracticeRuntime.tiers;}
 actor=tuition;
 const tickLearnDirectory=await adminUsers.GET(new Request(usersUrl));
 assert.equal(tickLearnDirectory.status,200);

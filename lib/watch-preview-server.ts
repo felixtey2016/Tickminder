@@ -1,3 +1,4 @@
+import {tickLearnContentTiers} from './ticklearn-tiers';
 import {env} from 'cloudflare:workers';
 import {currentBusinessAccount, hashToken} from './auth';
 import {boundAccountSessionHash} from './account-session';
@@ -67,7 +68,8 @@ export async function openFreeWatchVideo(accountId: string, videoId: string, at 
   return usage.results[0]?.allowed === 1;
 }
 
-export type WatchViewer = {groupId: string; accountId: string; name: string; role: 'admin' | 'teacher' | 'student' | 'learner'; tickLearn?:number};
+export type WatchViewer = {groupId: string; accountId: string; name: string; role: 'admin' | 'teacher' | 'student' | 'learner'; tickLearn?:number; premium?:number};
+export const watchFreeViewer = (viewer: WatchViewer) => viewer.role==='learner' && !viewer.premium;
 
 export async function currentWatchViewer(): Promise<(WatchViewer & {sourceHash:string}) | null> {
   const actor = await currentBusinessAccount();
@@ -123,19 +125,20 @@ export async function currentWatchSession(request: Request) {
   const token = watchCookie(request, WATCH_COOKIE);
   if (!validWatchToken(token)) return null;
   return db().prepare(`SELECT w.group_id AS groupId,a.id AS accountId,a.name,a.role,
-    (a.activation_reason='${tickLearnSignupReason}') AS tickLearn
+    (a.activation_reason='${tickLearnSignupReason}') AS tickLearn${tickLearnContentTiers()?", (a.ticklearn_tier='premium') AS premium":''}
     FROM watch_preview_sessions w JOIN sessions current_session ON current_session.token_hash=w.source_hash
     JOIN accounts a ON a.id=current_session.account_id
     WHERE w.token_hash=? AND w.purpose='watch' AND w.expires_at>? AND EXISTS(SELECT 1 ${linkedViewer})`)
     .bind(await hashToken(token), Math.floor(Date.now() / 1000), new Date().toISOString(), OWNER_EMAIL).first<WatchViewer>();
 }
 
-export const watchVideoSelect = (alias = '') => ['id','youtube_id AS youtubeId','title','category','subject','chapter','kind','created_at AS createdAt'].map(column => alias + column).join(',');
+export const watchVideoSelect = (alias = '') => ['id','youtube_id AS youtubeId','title','category','subject','chapter','kind','created_at AS createdAt',...(tickLearnContentTiers()?['ticklearn_free AS freeAccess']:[])].map(column => alias + column).join(',');
 const videoFields = watchVideoSelect();
 const pageSize = 12;
 const cursorFor = (video: WatchVideo) => video.createdAt + '~' + video.id;
 
 export function watchFreeVideoSql(alias: string) {
+  if (tickLearnContentTiers()) return `${alias}.ticklearn_free=1`;
   if (tickLearnFreeUnlimited()) return '1';
   return `${alias}.id IN (SELECT id FROM watch_preview_videos WHERE group_id=${alias}.group_id
     ORDER BY created_at,id LIMIT ${tickLearnFreeVideoLimit()})`;
@@ -192,23 +195,23 @@ export async function watchVideoFacets(groupId: string, free = false) {
   }]));
 }
 
-export async function createWatchVideo(groupId: string, accountId: string, input: NonNullable<ReturnType<typeof watchVideoFields>>) {
+export async function createWatchVideo(groupId: string, accountId: string, input: NonNullable<ReturnType<typeof watchVideoFields>>, freeAccess?:boolean) {
   const id = crypto.randomUUID();
   const database = db();
   const [created] = await database.batch<WatchVideo>([
-    database.prepare(`INSERT INTO watch_preview_videos(id,group_id,youtube_id,title,category,subject,chapter,kind,created_at)
-      VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(group_id,youtube_id) DO NOTHING RETURNING ${videoFields}`)
-      .bind(id,groupId,input.youtubeId,input.title,input.category,input.subject,input.chapter,input.kind,new Date().toISOString()),
+    database.prepare(`INSERT INTO watch_preview_videos(id,group_id,youtube_id,title,category,subject,chapter,kind,created_at${tickLearnContentTiers()?',ticklearn_free':''})
+      VALUES(?,?,?,?,?,?,?,?,?${tickLearnContentTiers()?',?':''}) ON CONFLICT(group_id,youtube_id) DO NOTHING RETURNING ${videoFields}`)
+      .bind(id,groupId,input.youtubeId,input.title,input.category,input.subject,input.chapter,input.kind,new Date().toISOString(),...(tickLearnContentTiers()?[Number(freeAccess===true)]:[])),
     database.prepare('INSERT INTO watch_video_owners(video_id,group_id,account_id) SELECT id,group_id,? FROM watch_preview_videos WHERE id=? AND group_id=?')
       .bind(accountId,id,groupId),
   ]);
   return created.results[0] ?? null;
 }
 
-export async function editWatchVideo(groupId: string, id: string, input: NonNullable<ReturnType<typeof watchVideoFields>>) {
-  return db().prepare(`UPDATE OR IGNORE watch_preview_videos SET youtube_id=?,title=?,category=?,subject=?,chapter=?,kind=?
+export async function editWatchVideo(groupId: string, id: string, input: NonNullable<ReturnType<typeof watchVideoFields>>, freeAccess?:boolean) {
+  return db().prepare(`UPDATE OR IGNORE watch_preview_videos SET youtube_id=?,title=?,category=?,subject=?,chapter=?,kind=?${tickLearnContentTiers()&&freeAccess!==undefined?',ticklearn_free=?':''}
     WHERE group_id=? AND id=? RETURNING ${videoFields}`)
-    .bind(input.youtubeId, input.title, input.category, input.subject, input.chapter, input.kind, groupId, id).first<WatchVideo>();
+    .bind(input.youtubeId, input.title, input.category, input.subject, input.chapter, input.kind,...(tickLearnContentTiers()&&freeAccess!==undefined?[Number(freeAccess)]:[]),groupId, id).first<WatchVideo>();
 }
 
 export async function deleteWatchVideo(groupId: string, id: string) {

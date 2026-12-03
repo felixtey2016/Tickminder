@@ -7,6 +7,7 @@ import {appendAudit} from '@/lib/audit-log';
 import {DEFAULT_GROUP_ID} from '@/lib/group-data';
 import {learningDb} from '@/lib/learning-server';
 import {quizRequestBytes} from '@/lib/quiz-server';
+import {tickLearnContentTiers} from '@/lib/ticklearn-tiers';
 import {tickLearnSignupReason} from '@/lib/ticklearn-routes';
 
 const reply = (data: Record<string, unknown>, status = 200) =>
@@ -31,7 +32,7 @@ export async function GET(request:Request) {
     const results=await db.batch([
       adminActorGuard(actor),
       db.prepare(`SELECT a.id,a.name,g.email,c.username,a.created_at AS createdAt,a.student_name AS studentName,
-          a.contact_phone AS contactPhone,a.contact_phone_kind AS contactPhoneKind
+          a.contact_phone AS contactPhone,a.contact_phone_kind AS contactPhoneKind${tickLearnContentTiers()?",CASE WHEN a.role='student' THEN 'premium' ELSE a.ticklearn_tier END AS tier":''}
         FROM accounts a LEFT JOIN local_credentials c ON c.account_id=a.id LEFT JOIN google_identities g ON g.account_id=a.id
         WHERE ((${freeAccount}) OR (a.role='student' AND a.group_id=? AND a.activation_reason=?))
           AND (?='' OR instr(lower(a.name || ' ' || coalesce(g.email,'') || ' ' || coalesce(c.username,'')),?)>0)
@@ -56,6 +57,18 @@ export async function POST(request:Request) {
     const data:Record<string,unknown>=JSON.parse(new TextDecoder().decode(await quizRequestBytes(request,4096)));
     const id=data?.id;
     if(typeof id!=='string'||!id||id.length>255)return reply({error:'请选择用户'},400);
+    if(data.action==='setTier'){
+      if(!tickLearnContentTiers()||(data.tier!=='free'&&data.tier!=='premium'))return reply({error:'无效的访问方案'},400);
+      const db=guardedCoreDb(actor,permission);
+      const now=new Date().toISOString();
+      await db.batch([
+        adminActorGuard(actor),
+        authorityGuard({sql:`EXISTS(SELECT 1 FROM accounts a WHERE a.id=? AND ${freeAccount})`,args:[id,tickLearnSignupReason]},'account_provisioning_changed'),
+        db.prepare('UPDATE accounts SET ticklearn_tier=? WHERE id=?').bind(data.tier,id),
+        appendAudit(db,{groupId:DEFAULT_GROUP_ID,lessonId:'account:'+id,actorId:actor.id,actorName:actor.name,objectName:'TickLearn',action:'setTickLearnTier',before:null,after:{tier:data.tier},at:now}),
+      ]);
+      return reply({ok:true,tier:data.tier});
+    }
     const raw=learningDb();
     const target=await raw.prepare(`SELECT a.name FROM accounts a WHERE a.id=? AND ${freeAccount}`)
       .bind(id,tickLearnSignupReason).first<{name:string}>();

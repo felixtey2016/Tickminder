@@ -1,3 +1,4 @@
+import {readTickLearnTier} from './ticklearn-tiers';
 import {learningDb} from './learning-server';
 import {malaysiaDayStart,tickLearnFreeDailyLimit,tickLearnFreeQuizLimit,tickLearnFreeUnlimited} from './ticklearn-free';
 import {quizActor,readQuiz} from './quiz-server';
@@ -41,7 +42,7 @@ export async function readTickLearnDashboard(at = Date.now()): Promise<TickLearn
   const today = malaysiaDayStart(at);
   const iso = new Date(at).toISOString();
   const scopeArgs = [group, actor.id];
-  const [counts, days, latest] = await Promise.all([
+  const [counts, days, latest, tier] = await Promise.all([
     db.prepare(practiceCounts(scope)).bind(...scopeArgs,today)
       .first<{used:number;completed:number;correct:number|null;graded:number|null}>(),
     db.prepare('SELECT DISTINCT date(submitted_at,\'+8 hours\') AS day FROM quiz_practice_attempts WHERE ' + scope +
@@ -53,6 +54,7 @@ export async function readTickLearnDashboard(at = Date.now()): Promise<TickLearn
       " AND (p.status='submitted' OR p.deadline_at IS NULL OR p.deadline_at>?)" +
       " ORDER BY p.updated_at DESC,p.id DESC LIMIT 1").bind(...scopeArgs,iso)
       .first<Omit<RecentPractice,'canRetry'> & {total:number;pending:number}>(),
+    actor.role==='learner' ? readTickLearnTier(actor.id) : null,
   ]);
 
   let cursor = Date.parse(today);
@@ -84,7 +86,7 @@ export async function readTickLearnDashboard(at = Date.now()): Promise<TickLearn
   }
   const daily = tickLearnFreeDailyLimit();
   return {
-    plan: actor.role === 'learner'
+    plan: tier === 'free'
       ? tickLearnFreeUnlimited() ? {unlimited:true}
         : {daily,remaining:Math.max(0,daily-(counts?.used ?? 0)),quizzes:tickLearnFreeQuizLimit()}
       : null,

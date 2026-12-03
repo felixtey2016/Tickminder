@@ -18,6 +18,7 @@ import { normalizeTickLearnPhone } from '@/lib/ticklearn-phone';
 import { GOOGLE_LINK_PROMPT_SKIPPED, googleLinkOnboardingEligible } from "@/lib/google-link-onboarding";
 import {watchPreviewConfig, watchPreviewEntry} from "@/lib/watch-preview-config";
 import {isTickLearnAccount} from '@/lib/ticklearn-account';
+import {readTickLearnTier,tickLearnContentTiers} from '@/lib/ticklearn-tiers';
 import {tickLearnFreeDailyLimit,tickLearnFreeQuizLimit,tickLearnFreeUnlimited} from '@/lib/ticklearn-free';
 
 async function authPayload(request: Request, account: Account | null | undefined, local: {username: string; mustChangePassword?: boolean | number} | null | undefined, google: {email: string} | null | undefined) {
@@ -30,7 +31,7 @@ async function authPayload(request: Request, account: Account | null | undefined
   const watch = canWatch && group?.active && local && !local.mustChangePassword ? watchPreviewConfig(env) : null;
   const watchPreview = watch ? watchPreviewEntry(watch, new URL(request.url).origin) : undefined;
   const learn = account && isTickLearnAccount(account) ? account.role === 'learner'
-    ? {tickLearnFree: tickLearnFreeUnlimited()
+    ? tickLearnContentTiers() && await readTickLearnTier(account.id)==='premium' ? {} : {tickLearnFree: tickLearnFreeUnlimited()
       ? {unlimited:true}
       : {dailyAttempts:tickLearnFreeDailyLimit(),quizzes:tickLearnFreeQuizLimit()}}
     : {tickLearnEnrolled:true} : {};

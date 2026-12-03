@@ -1,3 +1,4 @@
+import {tickLearnContentTiers} from './ticklearn-tiers';
 import type {Account} from './auth';
 import {learningDb} from './learning-server';
 import {requireAdminPermission,adminPermissionStatements,adminPermissionPredicate} from './admin-permission-access';
@@ -14,10 +15,10 @@ const text=(value:unknown)=>typeof value==='string'?value.trim():'';
 function identity(value:unknown){const result=text(value);if(!result||result.length>160)throw new QuizError('quiz.invalidFields');return result;}
 function ownerOnly(actor:Account){if(!['teacher','admin'].includes(actor.role)||!actor.groupId)throw new QuizError('quiz.forbidden',403);}
 async function policy(quizId:string){return learningDb().prepare('SELECT mode,version_id,revision,author_name FROM quiz_share_settings WHERE quiz_id=?').bind(quizId).first<Policy>();}
-export async function quizSharingDetails(actor:Account,q:{id:string;group_id:string;owner_id:string;visibility:string}){
+export async function quizSharingDetails(actor:Account,q:{id:string;group_id:string;owner_id:string;visibility:string;ticklearn_free?:number}){
  const setting=await policy(q.id),own=['teacher','admin'].includes(actor.role)&&q.owner_id===actor.id&&q.group_id===actor.groupId;
  const recipients=own?(await learningDb().prepare('SELECT account_id AS id FROM quiz_share_recipients WHERE quiz_id=? AND group_id=? ORDER BY account_id').bind(q.id,q.group_id).all<{id:string}>()).results:[];
- return {sharingMode:setting?.mode||q.visibility,sharingRevision:setting?.revision||0,...own?{recipientIds:recipients.map(item=>item.id)}:{}};
+ return {sharingMode:setting?.mode||q.visibility,sharingRevision:setting?.revision||0,...(own?{recipientIds:recipients.map(item=>item.id)}:{}),...(own&&actor.role==='admin'&&tickLearnContentTiers()?{freeAccess:q.ticklearn_free===1}:{})};
 }
 
 export async function readQuizShareTargets(actor:Account,url:URL){
@@ -36,10 +37,12 @@ export async function updateQuizSharing(actor:Account,data:Record<string,unknown
  ownerOnly(actor);await requireAdminPermission(actor,'quizzes.share');
  const quizId=identity(data.id),mode=data.visibility as QuizSharingMode,operation=identity(data.operationId),revision=Number(data.revision);
  if(!['private','public','selected'].includes(mode)||!Number.isSafeInteger(revision)||revision<1||!/^[a-zA-Z0-9_-]{16,80}$/.test(operation))throw new QuizError('quiz.invalidFields');
+ const freeAccess=tickLearnContentTiers()?data.freeAccess:undefined;
+ if(freeAccess!==undefined&&(typeof freeAccess!=='boolean'||actor.role!=='admin'||mode!=='public'))throw new QuizError('quiz.invalidFields');
  const selected=data.recipientIds===undefined?[]:data.recipientIds;if(!Array.isArray(selected)||selected.length>1000||selected.some(value=>typeof value!=='string'||!value||value.length>160))throw new QuizError('quiz.invalidFields');
  const recipientIds=[...new Set(selected as string[])].sort();if(mode==='selected'&&!recipientIds.length||mode!=='selected'&&recipientIds.length)throw new QuizError('quiz.invalidFields');
  const requestedSharingRevision=data.sharingRevision===undefined?0:Number(data.sharingRevision);if(!Number.isSafeInteger(requestedSharingRevision)||requestedSharingRevision<0)throw new QuizError('quiz.invalidFields');
- const requestHash=await operationHash({quizId,mode,revision,sharingRevision:requestedSharingRevision,recipientIds}),db=learningDb(),auditId='quizshare:'+operation;
+ const requestHash=await operationHash({quizId,mode,revision,sharingRevision:requestedSharingRevision,recipientIds,...(freeAccess===undefined?{}:{freeAccess})}),db=learningDb(),auditId='quizshare:'+operation;
  const prior=await db.prepare("SELECT after_json FROM audit WHERE id=? AND group_id=? AND actor_id=? AND action='quiz.visibility'").bind(auditId,actor.groupId,actor.id).first<{after_json:string}>();
  if(prior){const old=JSON.parse(prior.after_json);if(old.requestHash!==requestHash)throw new QuizError('quiz.conflict',409);return {ok:true,replayed:true,visibility:mode,sharingMode:mode,sharingRevision:old.sharingRevision,sharedRevision:mode==='private'?null:revision};}
  const source=await readQuiz(actor,quizId),q=source.q;if(q.owner_id!==actor.id||q.group_id!==actor.groupId)throw new QuizError('quiz.forbidden',403);if(source.revision!==revision||q.revision!==revision)throw new QuizError('quiz.conflict',409);
@@ -57,5 +60,6 @@ export async function updateQuizSharing(actor:Account,data:Record<string,unknown
  db.prepare("INSERT INTO audit(group_id,id,lesson_id,actor_id,action,before_json,after_json,at) VALUES(?,?,?,?,'quiz.visibility',?,?,?)").bind(actor.groupId,auditId,'quiz:'+quizId,actor.id,JSON.stringify({visibility:previous?.mode||q.visibility,sharingRevision:requestedSharingRevision}),JSON.stringify(after),now),
  db.prepare("INSERT INTO quiz_moderation_events(id,group_id,quiz_id,entity_id,actor_id,action,before_json,after_json,created_at) SELECT 'share-withdraw:'||p.id||':'||?,p.group_id,p.quiz_id,p.id,?,'withdrawRequest',json_object('status',p.status),json_object('status','withdrawn','reason',?),? FROM quiz_publications p WHERE p.quiz_id=? AND p.status IN('pending','legacy_pending')").bind(operation,actor.id,'Author selected '+mode+' sharing',now,quizId),
  db.prepare("UPDATE quiz_publications SET status='withdrawn',revision=revision+1,review_reason=?,updated_at=? WHERE quiz_id=? AND status IN('pending','legacy_pending')").bind('Author selected '+mode+' sharing',now,quizId),...adminPermissionStatements(actor,'quizzes.share')];
+ if(freeAccess!==undefined)statements.push(db.prepare('UPDATE quizzes SET ticklearn_free=? WHERE id=? AND group_id=?').bind(Number(freeAccess),quizId,actor.groupId));
  await db.batch(statements);return {ok:true,visibility:mode,sharingMode:mode,sharingRevision:requestedSharingRevision+1,sharedRevision:mode==='private'?null:revision};
 }

@@ -1,3 +1,5 @@
+import {tickLearnContentTiers} from './ticklearn-tiers';
+import {builtinTickGame,tickLearnGameIsFree} from './ticklearn-game-access';
 import {env} from 'cloudflare:workers';
 import {uploadId,validPackagePath} from './tickgame-studio-schema';
 import {bundlePrefix,studioApi,studioCover,studioDraft,studioGames,studioReady} from './tickgame-studio-server';
@@ -153,9 +155,10 @@ export async function openTickGameCatalog(language:'en'|'zh', account:Account, a
 export async function tickGameCatalogAccess(value?: string) {
   const database=env.DB;
   if(!database||!value||!catalogTokenPattern.test(value))return null;
-  const row=await database.prepare(`SELECT access FROM tickgame_catalog_sessions c WHERE token_hash=?
+  const access=tickLearnContentTiers()?"CASE WHEN access='reader' AND EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=c.source_hash AND a.role='learner' AND a.ticklearn_tier='free') THEN 'free' ELSE access END":"access";
+  const row=await database.prepare(`SELECT ${access} AS access FROM tickgame_catalog_sessions c WHERE token_hash=?
     AND purpose='catalog' AND expires_at>? AND ${catalogSessionActive}`)
-    .bind(await hashToken(value),Math.floor(Date.now()/1000)).first<{access:'reader'|'admin'}>();
+    .bind(await hashToken(value),Math.floor(Date.now()/1000)).first<{access:'free'|'reader'|'admin'}>();
   return row?.access??null;
 }
 
@@ -197,11 +200,13 @@ export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) 
     const access=await tickGameCatalogAccess(value);
     if(!bucket||!access)return missing();
     const game=url.searchParams.get('game');
-    if(!game)return launchTickGame(bucket);
+    if(!game)return access==='free'&&!await tickLearnGameIsFree(builtinTickGame)?missing():launchTickGame(bucket);
     if(!uploadId.safeParse(game).success)return missing();
     const preview=url.searchParams.get('version');
     if(preview&&(access!=='admin'||!uploadId.safeParse(preview).success))return missing();
-    const version=preview || (await studioGames(bucket)).find(item=>item.id===game)?.version;
+    const entry=preview ? undefined : (await studioGames(bucket)).find(item=>item.id===game);
+    if(access==='free'&&(!entry||!await tickLearnGameIsFree(entry)))return missing();
+    const version=preview || entry?.version;
     if(!version || !await studioReady(bucket,game,version))return missing();
     const key=await signingKey(bucket);
     if(!key)return missing();

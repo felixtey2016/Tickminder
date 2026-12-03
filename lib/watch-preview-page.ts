@@ -23,7 +23,7 @@ function icon(name: keyof typeof symbols) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[name]}</svg>`;
 }
 
-export function watchPreviewPage(language: Language, managementUrl: string, entryPath: string, catalogUrl: string, theme: 'light' | 'dark' | null, video: WatchVideo | null | undefined, options: PlaylistSection & {canEditVideos: boolean; params: URLSearchParams; personal: WatchPersonalSection|null; name: string; freeQuota?: {remaining?: number; blocked: boolean; unlimited?: boolean}; learning?:boolean; minderEntry?:TickMinderEntry}) {
+export function watchPreviewPage(language: Language, managementUrl: string, entryPath: string, catalogUrl: string, theme: 'light' | 'dark' | null, video: WatchVideo | null | undefined, options: PlaylistSection & {canEditVideos: boolean; tierControls?:boolean; params: URLSearchParams; personal: WatchPersonalSection|null; name: string; freeQuota?: {remaining?: number; blocked: boolean; unlimited?: boolean}; learning?:boolean; minderEntry?:TickMinderEntry}) {
   const t = (zh: string, en: string) => language === 'zh' ? zh : en;
   const management = escapeHtml(managementUrl);
   const preferences = preferencesCopy[language];
@@ -159,6 +159,7 @@ export function watchPreviewPage(language: Language, managementUrl: string, entr
    <div class="editor-fields">
     <label>${t('标题','Title')}<input name="title" maxlength="120" required autofocus></label>
     <label>${t('YouTube 链接','YouTube link')}<input name="url" type="url" inputmode="url" maxlength="500" required></label>
+    ${options.tierControls?`<label><span><input type="checkbox" name="freeAccess"> ${t('开放给 TickLearn 免费账号','Available to free TickLearn accounts')}</span></label>`:''}
     <details id="optional-fields">
      <summary>${t('分类、科目与章节（选填）','Category, subject and chapter (optional)')}</summary>
      <p id="academic-status" class="muted" role="status" hidden></p>

@@ -1,10 +1,11 @@
+import {tickLearnContentTiers} from '@/lib/ticklearn-tiers';
 import {tickLearnFreeUnlimited} from '@/lib/ticklearn-free';
 import {env} from 'cloudflare:workers';
 import {WatchPreviewConfig, watchPreviewConfig} from '@/lib/watch-preview-config';
 import {
   CHALLENGE_COOKIE, WATCH_COOKIE, WATCH_MAX_AGE, createWatchVideo, currentWatchViewer, currentWatchSession,
   deleteWatchVideo, editWatchVideo, issueWatchHandoff, redeemWatchHandoff, setWatchCookie, validWatchToken, watchCookie,
-  openFreeWatchVideo, remainingFreeWatchVideos, watchToken, watchVideoDetail, watchVideoFacets, watchVideoList,
+  openFreeWatchVideo, remainingFreeWatchVideos, watchToken, watchVideoDetail, watchVideoFacets, watchVideoList, watchFreeViewer,
 } from '@/lib/watch-preview-server';
 import {canEditWatchPlaylist, removeWatchPlaylist, saveWatchPlaylist, watchPlaylistDetail, watchPlaylistEdit, watchPlaylists} from '@/lib/watch-playlists-server';
 import {addWatchComment, markWatchNotificationsRead, removeWatchComment, setWatchCommentLike, setWatchVideoReaction,
@@ -137,7 +138,7 @@ export async function GET(request: Request, {params}: Context) {
         [setWatchCookie(CHALLENGE_COOKIE, challenge, 120)]);
     }
     if (!account) return json({error:'signIn'},403);
-    const free = account.role==='learner';
+    const free = watchFreeViewer(account);
     if(free&&['playlists','playlist','playlist-editor'].includes(action)) {
       return page ? redirect(watchEntry(config,catalogParams)) : json({error:'forbidden'},403);
     }
@@ -176,12 +177,12 @@ export async function GET(request: Request, {params}: Context) {
     const playlist = action === 'playlist' && playlistId ? await watchPlaylistDetail(account.groupId, playlistId, offset) : undefined;
     const theme = readTheme(watchCookie(request,'ticklearn_theme')) || readTheme(watchCookie(request,themeName));
     const catalogUrl = watchEntry(config, catalogParams, null, videoId ? playlistId : null);
-    const learning = learnMode || free;
+    const learning = learnMode || account.role==='learner';
     const managementUrl = learning ? tickLearnHomeItem(lang,minderEntry).href : appOrigin+(account.role==='admin'?'/manage':'/');
     const html = watchPreviewPage(lang, managementUrl, config.entryPath, catalogUrl, theme, video, {
       freeQuota: free ? {remaining, blocked:quotaBlocked, unlimited} : undefined,
       learning, minderEntry,
-      canEditVideos: account.role === 'admin',
+      canEditVideos: account.role === 'admin', tierControls:tickLearnContentTiers(),
       canEditPlaylists: playlist !== null && canEditWatchPlaylist(account, playlist),
       playlists, playlist, params:catalogParams, personal, name:account.name || '',
     });
@@ -220,7 +221,7 @@ export async function POST(request: Request, {params}: Context) {
         return json({ok:true});
       }
       if (!validWatchVideoId(body?.videoId)) return json({error:invalid},400);
-      if (account.role==='learner' && !await watchVideoDetail(account.groupId,body.videoId,true)) return json({error:'notFound'},404);
+      if (watchFreeViewer(account) && !await watchVideoDetail(account.groupId,body.videoId,true)) return json({error:'notFound'},404);
       if ((mode === 'like' || mode === 'favorite') && typeof body.selected === 'boolean') {
         await setWatchVideoReaction(account, body.videoId, mode, body.selected);
       } else if (mode === 'comment') {
@@ -251,8 +252,8 @@ export async function POST(request: Request, {params}: Context) {
     }
     if (mode !== 'create' && mode !== 'edit') return json({error:'invalidVideo'},400);
     const input = watchVideoFields(body);
-    if (!input) return json({error:'invalidVideo'},400);
-    const video = mode === 'create' ? await createWatchVideo(account.groupId, account.accountId, input) : await editWatchVideo(account.groupId, body.id, input);
+    if (!input || (body.freeAccess!==undefined && typeof body.freeAccess!=='boolean')) return json({error:'invalidVideo'},400);
+    const video = mode === 'create' ? await createWatchVideo(account.groupId, account.accountId, input, body.freeAccess) : await editWatchVideo(account.groupId, body.id, input, body.freeAccess);
     return video ? json({video}) : json({error:'alreadyAdded'},409);
   } catch {
     return json({error:'unavailable'},503);

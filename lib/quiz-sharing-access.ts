@@ -1,5 +1,6 @@
 import type {Account} from './auth';
 import {tickLearnFreeQuizLimit,tickLearnFreeUnlimited} from './ticklearn-free';
+import {tickLearnContentTiers} from './ticklearn-tiers';
 
 // Arguments are trusted SQL expressions assembled by services, never request text.
 export function quizShareTargetEligibleSql(groupSql:string,ownerIdSql:string,targetIdSql:string){
@@ -22,9 +23,10 @@ export function quizSharedAccessSql({quizAlias:q='q',versionAlias:v='v',actorIdS
  return `EXISTS(SELECT 1 WHERE ${current} AND ${quizPublicVersionSql(q,v)} UNION ALL SELECT 1 WHERE ${current} AND ${sameGroup} AND NOT EXISTS(SELECT 1 FROM quiz_share_settings legacy_policy WHERE legacy_policy.quiz_id=${q}.id) UNION ALL SELECT 1 FROM quiz_share_settings selected_policy JOIN quiz_share_recipients share_recipient ON share_recipient.quiz_id=selected_policy.quiz_id AND share_recipient.group_id=selected_policy.group_id WHERE ${current} AND ${sameGroup} AND selected_policy.quiz_id=${q}.id AND selected_policy.group_id=${q}.group_id AND selected_policy.mode='selected' AND selected_policy.version_id=${v}.id AND share_recipient.account_id=${actorIdSql} AND ${target})`;
 }
 
-export function tickLearnPublicQuizSql(q='q',v='v'){
+export function tickLearnPublicQuizSql(q='q',v='v',actorIdSql='?'){
  const current = `${q}.deleted_at IS NULL AND ${q}.shared_revision=${v}.revision AND ${quizPublicVersionSql(q,v)}`;
  const activeGroup = `EXISTS(SELECT 1 FROM tuition_groups live_group WHERE live_group.id=${q}.group_id AND live_group.active=1)`;
+ if(tickLearnContentTiers())return `(${current} AND ${activeGroup} AND (${q}.ticklearn_free=1 OR EXISTS(SELECT 1 FROM accounts tier_actor WHERE tier_actor.id=${actorIdSql} AND tier_actor.ticklearn_tier='premium' AND tier_actor.role='learner' AND tier_actor.disabled_at IS NULL)))`;
  if(tickLearnFreeUnlimited())return `(${current} AND ${activeGroup})`;
  return `(${current} AND ((json_extract(${v}.content_json,'$.mode')='worked_solution' AND ${activeGroup}) OR ${q}.id IN (
   SELECT free_q.id FROM quizzes free_q JOIN tuition_groups free_group ON free_group.id=free_q.group_id AND free_group.active=1
@@ -35,7 +37,7 @@ export function tickLearnPublicQuizSql(q='q',v='v'){
 }
 
 export function quizSharedAccess(actor:Pick<Account,'id'|'groupId'> & Partial<Pick<Account,'role'>>,q='q',v='v'){
- if(actor.role==='learner')return {sql:tickLearnPublicQuizSql(q,v),args:[]};
+ if(actor.role==='learner')return {sql:tickLearnPublicQuizSql(q,v),args:tickLearnContentTiers()?[actor.id]:[]};
  return {sql:`EXISTS(SELECT 1 FROM (SELECT ? AS account_id,? AS group_id) share_actor WHERE ${quizSharedAccessSql({quizAlias:q,versionAlias:v,actorIdSql:'share_actor.account_id',actorGroupSql:'share_actor.group_id'})})`,args:[actor.id,actor.groupId]};
 }
 

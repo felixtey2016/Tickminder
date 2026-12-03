@@ -1,3 +1,5 @@
+import {tickLearnContentTiers} from './ticklearn-tiers';
+import {tickLearnGameIsFree} from './ticklearn-game-access';
 import {env} from 'cloudflare:workers';
 import {detectGameCover,gameUploadRequest,uploadId} from './tickgame-studio-schema';
 import type {GameUploadRequest,StudioDraft,StudioGame,StudioCover} from './tickgame-studio-schema';
@@ -55,6 +57,7 @@ async function create(bucket:R2Bucket,body:GameUploadRequest) {
   if(!body.cover&&!previous)return failure('cover-required');
   const cover=body.cover ? {version,type:body.cover.type} : previous!.cover;
   const draft:StudioDraft={game,version,title:body.title,subject:body.subject,description:body.description,
+    freeAccess:body.freeAccess??(previous?await tickLearnGameIsFree(previous):false),
     previousVersion:previous?.version||null,cover,coverSize:body.cover?.size||0,files:body.files,createdAt:Date.now()};
   if(!await bucket.put(manifestKey(game,version),JSON.stringify(draft),writeOnce))return failure('conflict',409);
   return reply({game,version},201);
@@ -95,10 +98,10 @@ async function finish(bucket:R2Bucket,draft:StudioDraft) {
   return reply({ok:true});
 }
 
-async function publish(bucket:R2Bucket,draft:StudioDraft) {
+async function publish(bucket:R2Bucket,draft:StudioDraft,freeAccess?:boolean) {
   if(!await studioReady(bucket,draft.game,draft.version))return failure('incomplete',409);
   const game:StudioGame={id:draft.game,version:draft.version,title:draft.title,subject:draft.subject,
-    description:draft.description,cover:draft.cover,publishedAt:new Date().toISOString()};
+    description:draft.description,cover:draft.cover,publishedAt:new Date().toISOString(),...(tickLearnContentTiers()?{freeAccess:freeAccess??draft.freeAccess===true}:{})};
   for(let attempts=0;attempts<4;attempts++){
     const inventory=await bucket.get(inventoryKey);
     const items=inventory?await inventory.json<StudioGame[]>():[];
@@ -126,6 +129,10 @@ export async function studioApi(request:Request,bucket:R2Bucket) {
   if(!draft)return failure('draft-not-found',404);
   if(action==='file'&&request.method==='PUT')return storeFile(request,bucket,draft,url.searchParams.get('file')||'');
   if(action==='finish'&&request.method==='POST')return finish(bucket,draft);
-  if(action==='publish'&&request.method==='POST')return publish(bucket,draft);
+  if(action==='publish'&&request.method==='POST'){
+    const body=request.body?await readInput(request):undefined;
+    if(request.body&&typeof body?.freeAccess!=='boolean')return failure('invalid-request');
+    return publish(bucket,draft,body?.freeAccess);
+  }
   return failure('method',405);
 }

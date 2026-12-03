@@ -336,6 +336,7 @@
     renderAcademicChoices(video?.category || '', video?.subject || '');
     if (video) {
       form.elements.title.value = video.title;
+      if (form.elements.freeAccess) form.elements.freeAccess.checked = Boolean(video.freeAccess);
       form.elements.url.value = (video.kind === 'short' ? 'https://www.youtube.com/shorts/' : 'https://youtu.be/') + video.youtubeId;
       form.elements.chapter.value = video.chapter;
     }
@@ -425,7 +426,7 @@
     event.preventDefault();
     void withSaveError('editor-error', async () => {
       const data = Object.fromEntries(new FormData(form));
-      await save({...data, category:editorValue('category'), subject:editorValue('subject'), action: editing ? 'edit' : 'create', id:editing?.id});
+      await save({...data, ...(form.elements.freeAccess?{freeAccess:form.elements.freeAccess.checked}:{}), category:editorValue('category'), subject:editorValue('subject'), action: editing ? 'edit' : 'create', id:editing?.id});
       editor.close();
       afterChange(t('视频已保存。','Video saved.'));
     });

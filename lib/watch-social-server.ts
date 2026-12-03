@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers';
-import {watchFreeVideoSql, watchVideoSelect, type WatchViewer} from './watch-preview-server';
+import {watchFreeViewer, watchFreeVideoSql, watchVideoSelect, type WatchViewer} from './watch-preview-server';
 import {watchVideoCursor, type WatchVideo} from './watch-preview-video';
 
 const pageSize = 12;
@@ -24,7 +24,7 @@ export async function watchPersonalVideos(viewer: WatchViewer, after: string | n
   const cursorFilter = cursor ? `AND (${date},v.id)<(?,?)` : '';
   const result = await db().prepare(`SELECT ${watchVideoSelect('v.')},${date} AS savedAt
     FROM watch_preview_videos v ${related} WHERE v.group_id=? ${cursorFilter}
-    ${viewer.role==='learner' ? 'AND '+watchFreeVideoSql('v') : ''}
+    ${watchFreeViewer(viewer) ? 'AND '+watchFreeVideoSql('v') : ''}
     ORDER BY ${date} DESC,v.id DESC LIMIT ?`)
     .bind(viewer.accountId,viewer.groupId,...(cursor ? [cursor.createdAt,cursor.id] : []),pageSize+1)
     .all<WatchVideo & {savedAt:string}>();
@@ -61,7 +61,7 @@ export async function watchNotifications(viewer: WatchViewer, after: string | nu
     FROM watch_notifications n JOIN watch_preview_videos v ON v.id=n.video_id AND v.group_id=n.group_id
     LEFT JOIN accounts a ON a.id=n.actor_id
     WHERE n.group_id=? AND n.recipient_id=? ${cursor ? 'AND (n.created_at,n.id)<(?,?)' : ''}
-    ${viewer.role==='learner' ? 'AND '+watchFreeVideoSql('v') : ''}
+    ${watchFreeViewer(viewer) ? 'AND '+watchFreeVideoSql('v') : ''}
     ORDER BY n.created_at DESC,n.id DESC LIMIT ?`).bind(viewer.groupId,viewer.accountId,
       ...(cursor ? [cursor.createdAt,cursor.id] : []),pageSize+1).all<{id:string;createdAt:string}>();
   return page(result.results);

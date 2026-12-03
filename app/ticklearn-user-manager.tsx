@@ -10,7 +10,7 @@ import type {StudentContactKind} from '@/lib/student-contact';
 import {AccountContactNumber} from './account-contact-number';
 import {PersonIdentityFields,createPersonIdentityDraft,personIdentityPayload,personIdentityReady} from './person-identity-fields';
 
-type User={id:string;name:string;email:string|null;username:string|null;createdAt:string;studentName:string|null;contactPhone:string|null;contactPhoneKind:StudentContactKind|null};
+type User={id:string;tier?:'free'|'premium';name:string;email:string|null;username:string|null;createdAt:string;studentName:string|null;contactPhone:string|null;contactPhoneKind:StudentContactKind|null};
 
 export default function TickLearnUserManager({students,canConvert,canCreateStudent,onChanged}: {
   students:string[];canConvert:boolean;canCreateStudent:boolean;onChanged?:()=>void;
@@ -42,6 +42,17 @@ export default function TickLearnUserManager({students,canConvert,canCreateStude
     void load(0,controller.signal);
     return ()=>controller.abort();
   },[open,load]);
+
+  async function setTier(user:User,tier:'free'|'premium') {
+    setBusy(true);setError('');setNotice('');
+    try {
+      const response=await groupFetch('/api/ticklearn/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'setTier',id:user.id,tier})});
+      if(!response.ok)throw new Error(zh?'无法更新访问方案。':'Could not update the access plan.');
+      setUsers(items=>items.map(item=>item.id===user.id?{...item,tier}:item));
+      setNotice(zh?'访问方案已更新。':'Access plan updated.');
+    } catch(error) {setError(error instanceof Error?error.message:'');}
+    finally {setBusy(false);}
+  }
 
   async function convert(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +96,8 @@ export default function TickLearnUserManager({students,canConvert,canCreateStude
               <div className="account-row-heading"><div className="directory-person-identity"><strong>{user.name}</strong>
                 <small>{user.email||user.username}</small>
                 <AccountContactNumber phone={user.contactPhone} kind={user.contactPhoneKind}/>
-                <small>{user.studentName? (zh?'补习学生 · ':'Tuition student · ')+user.studentName:(zh?'免费方案':'Free plan')}</small></div>
+                <small>{user.studentName? (zh?'补习学生 · ':'Tuition student · ')+user.studentName:(user.tier==='premium'?(zh?'高级方案':'Premium plan'):(zh?'免费方案':'Free plan'))}</small></div>
+                {canConvert&&!user.studentName&&user.tier&&<label>{zh?'访问方案':'Access plan'} <select aria-label={(zh?'访问方案':'Access plan')+' · '+user.name} disabled={busy} value={user.tier} onChange={event=>void setTier(user,event.target.value==='premium'?'premium':'free')}><option value="free">{zh?'免费':'Free'}</option><option value="premium">{zh?'高级':'Premium'}</option></select></label>}
                 {canConvert&&!user.studentName&&<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>{
                   setTarget(user);setError('');setPerson(createPersonIdentityDraft(user.name,canCreateStudent?'new':'existing'));
                 }}>{zh?'转为补习学生':'Convert to student'}</Button>}</div>

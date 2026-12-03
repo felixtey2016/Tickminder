@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 
-export const tickLearnFreeUnlimited = () => env.TICKLEARN_FREE_UNLIMITED === '1';
+export const tickLearnFreeUnlimited = () => env.TICKLEARN_FREE_UNLIMITED === '1' || env.TICKLEARN_CONTENT_TIERS === '1';
 
 function limit(value: string | undefined, fallback: number, maximum: number) {
   const count = Number(value);

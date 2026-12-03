@@ -8,8 +8,9 @@ import type {StudioGame} from '@/lib/tickgame-studio-schema';
 
 type Draft={game:string;version:string};
 type Upload={zip:Awaited<ReturnType<typeof openWebGameZip>>;cover:File|null;draft:Draft;sent:number};
-export function TickGameStudio({language,game}:{language:'zh'|'en';game?:StudioGame}) {
+export function TickGameStudio({language,game,tierControls=false,defaultFree=false}:{language:'zh'|'en';game?:StudioGame;tierControls?:boolean;defaultFree?:boolean}) {
   const t=(zh:string,en:string)=>language==='zh'?zh:en;
+  const [freeAccess,setFreeAccess]=useState(defaultFree);
   const [working,setWorking]=useState(false);
   const [ready,setReady]=useState<Draft|null>(null);
   const [progress,setProgress]=useState({done:0,total:0});
@@ -87,7 +88,7 @@ export function TickGameStudio({language,game}:{language:'zh'|'en';game?:StudioG
     if(!ready||working)return;
     setWorking(true);setError('');
     try{
-      await api('publish','POST',undefined,ready);
+      await api('publish','POST',tierControls?JSON.stringify({freeAccess}):undefined,ready);
       try{localStorage.removeItem(storageKey);}catch{}
       location.assign('/games/'+ready.game+'?lang='+language);
     }catch(reason){report(reason);setWorking(false);}
@@ -131,6 +132,7 @@ export function TickGameStudio({language,game}:{language:'zh'|'en';game?:StudioG
     </div>}
     {working&&<p role="status">{t('处理中…','Working…')}</p>}
     {error&&<p role="alert">{error}</p>}
+    {ready&&tierControls&&<label><input type="checkbox" checked={freeAccess} disabled={working} onChange={event=>setFreeAccess(event.target.checked)}/> {t('开放给 TickLearn 免费账号','Available to free TickLearn accounts')}</label>}
     {ready&&<div className="tickgame-studio-actions">
       <a className="tickgame-fullscreen-button" href={'/games/'+ready.game+'?'+new URLSearchParams({lang:language,version:ready.version})}
         target="_blank" rel="noopener">{t('试玩草稿','Preview draft')}</a>

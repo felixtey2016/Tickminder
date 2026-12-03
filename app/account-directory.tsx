@@ -1,5 +1,5 @@
 "use client";
-import { useAdminAction } from "./admin-permission-context";
+import { useAdminAction, useAdminPermissionAccount } from "./admin-permission-context";
 import { AccountContactNumber } from './account-contact-number';
 import { useFilterPreference } from "@/lib/filter-preferences";
 import { BulkDeleteTool } from "./bulk-delete";
@@ -19,6 +19,7 @@ const ParentChildrenManager = lazy(() => import("./parent-children-manager").the
 
 const AdminPermissionEditor = lazy(() => import("./admin-permission-editor").then(module => ({default: module.AdminPermissionEditor})));
 const TickLearnUserManager = lazy(() => import("./ticklearn-user-manager"));
+const TickLearnContentAccessManager = lazy(() => import("./ticklearn-content-access-manager"));
 
 type User = { id: string; name: string; role: string; username?: string | null; email?: string; disabledAt?: string | null; teacherName?: string | null; studentName?: string | null; assignmentStatus?: string; pendingExpiresAt?: string | null; isOwner?: boolean; isGroupChief?: boolean; parentChildren?: string[]; contactPhone?: string | null; contactPhoneKind?: "student" | "parent" | null };
 type Actor = { id?: string; groupId?: string | null; isOwner?: boolean; isGroupChief?: boolean; canManageAdministrators?: boolean };
@@ -32,6 +33,7 @@ const accountRoleGroups = [
 
 export function AccountDirectory({ users, actor, teachers, students, mutate, busy, createForm, onAccountsChanged, roleFilter }: { roleFilter?: "parent"; users: User[]; actor: Actor; teachers: string[]; students: string[]; mutate: Mutate; busy: boolean; createForm: React.ReactNode | ((onCreated:(role:string)=>void)=>React.ReactNode); onAccountsChanged?: () => void }) {
   const can=useAdminAction();
+  const isAdmin=useAdminPermissionAccount()?.role==='admin';
   const canViewParents = can("parents.view");
   const filterKey = roleFilter ? "parent-accounts" : "accounts";
   const canCreateAccount = can("accounts.create") && (!roleFilter || can("parents.manage"));
@@ -74,7 +76,8 @@ export function AccountDirectory({ users, actor, teachers, students, mutate, bus
   return <section className="panel directory-panel account-directory people-compact">
     {!roleFilter&&actor.groupId==='next-genn-edu'&&can('accounts.view')&&<div className="directory-toolbar">
       <Suspense fallback={null}><TickLearnUserManager students={students} canConvert={can('accounts.assign')}
-        canCreateStudent={can('students.create')} onChanged={onAccountsChanged}/></Suspense>
+        canCreateStudent={can('students.create')} onChanged={onAccountsChanged}/>
+        {isAdmin&&<TickLearnContentAccessManager canQuiz={can('quizzes.share')} canMedia={Boolean(actor.isOwner||actor.isGroupChief)}/>}</Suspense>
     </div>}
     <div className="section-head directory-section-head"><h2>{roleFilter ? PR("parentRoster") : t("账号管理")}</h2>{canResetPassword&&!canCreateAccount&&<Button onClick={()=>setCreate(true)}>{t("重置密码")}</Button>}{canCreateAccount&&<Button adminGrant="accounts.create" onClick={() => setCreate(true)}>{roleFilter ? PR("createParentAccount") : t("新建登录账号")}</Button>}</div>
     <details className="people-help"><summary>{getLanguage()==='en'?'Account permissions':'账号权限说明'}</summary><p className="muted">{t(actor.isOwner ? "admin.accountScopeOwner" : actor.isGroupChief && canManageAdministrators ? "admin.accountScopeChief" : "admin.accountScopeAdministrator")}</p></details>

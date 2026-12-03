@@ -1,3 +1,4 @@
+import {readTickLearnTier} from './ticklearn-tiers';
 import {env} from 'cloudflare:workers';
 import {boundAccountSessionHash, transferAccountSession} from './account-session';
 import {currentIdentity, type Account} from './auth';
@@ -24,5 +25,5 @@ export async function currentTickLearnWatchViewer() {
   const account = await currentTickLearnAccount();
   const sourceHash = account && boundAccountSessionHash(account);
   return account && sourceHash ? {groupId: DEFAULT_GROUP_ID, accountId: account.id, name: account.name,
-    role: account.role === 'student' ? 'student' as const : 'learner' as const, tickLearn:1, sourceHash} : null;
+    role: account.role === 'student' ? 'student' as const : 'learner' as const, tickLearn:1, premium:Number(account.role==='learner'&&await readTickLearnTier(account.id)==='premium'), sourceHash} : null;
 }

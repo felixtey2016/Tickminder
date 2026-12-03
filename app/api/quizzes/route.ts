@@ -37,7 +37,7 @@ export async function GET(request:Request){try{
  if(!['latest','oldest','title'].includes(sort))throw new QuizError('quiz.invalidFields');
  if(bankKind&&!['platform','creator'].includes(bankKind)||level&&(level.length>80||!level.trim())||catalogKind&&!['subtopic','chapter_overall','level_overall'].includes(catalogKind)||chapterCode&&!/^[1-9]\d{0,2}$/.test(chapterCode)||subtopicCode&&!/^[1-9]\d{0,2}(?:\.[1-9]\d{0,2}){1,3}$/.test(subtopicCode))throw new QuizError('quiz.invalidFields');
  const own="viewer.is_author=1 AND q.group_id=viewer.group_id AND q.owner_id=viewer.account_id";
- const shared=actor.role==='learner'?tickLearnPublicQuizSql():quizSharedAccessSql({actorIdSql:'viewer.account_id',actorGroupSql:'viewer.group_id'});
+ const shared=actor.role==='learner'?tickLearnPublicQuizSql('q','v','viewer.account_id'):quizSharedAccessSql({actorIdSql:'viewer.account_id',actorGroupSql:'viewer.group_id'});
  let where=bank||manage?`((${own}) OR ${shared})`:`(${own})`;where+=' AND q.deleted_at IS NULL AND ('+permission.sql+')';values.push(...permission.args);
  if(bankKind){where+=" AND COALESCE(json_extract(v.content_json,'$.bankKind'),'creator')=?";values.push(bankKind);}
  // Every projection, filter and aggregate uses the explicitly shared version.

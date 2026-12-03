@@ -2,6 +2,7 @@ import {tickMinderEntry} from '@/lib/ticklearn-routes';
 import {env} from 'cloudflare:workers';
 import {notFound} from 'next/navigation';
 import {requireTickGameCatalog} from '@/lib/tickgame-catalog-access';
+import {tickLearnGameIsFree} from '@/lib/ticklearn-game-access';
 import {studioDraft,studioGames,studioReady} from '@/lib/tickgame-studio-server';
 import {uploadId} from '@/lib/tickgame-studio-schema';
 import {TickGameShell} from '@/components/tickgame-shell';
@@ -20,8 +21,9 @@ export default async function UploadedGame({params,searchParams}:{
   if(!bucket||version&&!uploadId.safeParse(version).success)notFound();
   const game=version ? await studioDraft(bucket,id,version) : (await studioGames(bucket)).find(item=>item.id===id);
   if(!game||version&&!await studioReady(bucket,id,version))notFound();
+  if(access==='free'&&!await tickLearnGameIsFree({id,version:game.version,freeAccess:game.freeAccess}))notFound();
   const src='/play?'+new URLSearchParams({game:id,...(version?{version}:{})});
-  return <TickGameShell language={language} backTo="subjects" learning={access==='reader'} minderEntry={minderEntry}>
+  return <TickGameShell language={language} backTo="subjects" learning={access!=='admin'} minderEntry={minderEntry}>
     <div className="tickgame-demo">
       <h1>{game.title}</h1>
       {game.description&&<p>{game.description}</p>}

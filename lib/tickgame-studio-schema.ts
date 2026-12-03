@@ -28,6 +28,7 @@ export const gameUploadRequest = z.object({
   game: uploadId.optional(),
   title: z.string().trim().min(1).max(100),
   subject: z.string().trim().min(1).max(55),
+  freeAccess: z.boolean().optional(),
   description: z.string().trim().max(500),
   files: gameFileList,
   cover: z.object({size:z.number().int().positive().max(maxCoverBytes),type:coverType}).nullable(),
@@ -37,11 +38,11 @@ export type GameFile=z.infer<typeof packageFile>;
 export type StudioCover={version:string; type:z.infer<typeof coverType>};
 export type StudioGame={
   id:string; version:string; title:string; subject:string; description:string;
-  cover:StudioCover; publishedAt:string;
+  cover:StudioCover; publishedAt:string; freeAccess?:boolean;
 };
 export type StudioDraft={
   game:string; version:string; title:string; subject:string; description:string;
-  previousVersion:string|null; cover:StudioCover; coverSize:number;
+  previousVersion:string|null; freeAccess?:boolean; cover:StudioCover; coverSize:number;
   files:GameFile[]; createdAt:number;
 };
 
