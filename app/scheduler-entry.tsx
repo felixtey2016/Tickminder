@@ -1,5 +1,6 @@
 "use client";
 
+import {TickLearnSessionHistory} from '@/components/ticklearn-navigation';
 import dynamic from "next/dynamic";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {reportClientException} from "@/lib/diagnostics-client";
@@ -130,6 +131,6 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
   }
   if(quizNeedsLogin)return <WorkspaceStartup/>;
   if(!auth.account||isTickLearnOnly)return <LoginForm googleButton={googleButton} clientId={auth.clientId} login={(username,password)=>signIn({username,password})} busy={busy} message={message||(isTickLearnOnly?(language==='zh'?'请使用补习账号登录 TickMinder。':'Sign in with your tuition account to use TickMinder.'):'')} language={language} changeLanguage={changeLanguage} invitedGroup={invitedGroup} registration={googleSignup?{submit:contact=>signIn(googleSignup,contact),cancel:()=>{setGoogleSignup(null);setMessage('');}}:undefined}/>;
-  if(quizDestination && quizAccountReady(auth.account))return <TikQuiz key={workspaceIdentityKey(auth.account)} initialPath={quizDestination} account={auth.account} language={language} changeLanguage={changeLanguage}/>;
-  return <Workspace initialQuizId={initialQuizId} quizPath={quizDestination} initialAuth={auth} onAuthChange={acceptAuth}/>;
+  if(quizDestination && quizAccountReady(auth.account))return <><TickLearnSessionHistory/><TikQuiz key={workspaceIdentityKey(auth.account)} initialPath={quizDestination} account={auth.account} language={language} changeLanguage={changeLanguage}/></>;
+  return <><TickLearnSessionHistory/><Workspace initialQuizId={initialQuizId} quizPath={quizDestination} initialAuth={auth} onAuthChange={acceptAuth}/></>;
 }

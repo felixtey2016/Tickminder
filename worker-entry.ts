@@ -20,14 +20,14 @@ export default {
  async fetch(request:Parameters<NonNullable<ExportedHandler['fetch']>>[0],bindings:unknown,ctx:ExecutionContext){
   const requestedUrl=new URL(request.url);
   const {origin,pathname,searchParams}=requestedUrl;
-  const screen=/^\/ticklearn\/(login|signup|study|settings)\/?$/.exec(pathname)?.[1];
+  const screen=/^\/ticklearn\/(login|signup|study|settings|access)\/?$/.exec(pathname)?.[1];
   const language=tickLearnLanguage(searchParams.get('lang'));
   const isGoogleScreen=(screen==='login'||screen==='signup')&&searchParams.get('google')==='1';
   if(['GET','HEAD'].includes(request.method)){
     if(origin===tickLearnStudyOrigin&&pathname==='/'){
       return Response.redirect(tickLearnReturn(null,language),303);
     }
-    if(screen&&tickMinderOrigin(origin)&&!(isGoogleScreen&&origin===tickLearnAccountOrigin)){
+    if(screen&&screen!=='access'&&tickMinderOrigin(origin)&&!(isGoogleScreen&&origin===tickLearnAccountOrigin)){
       const destination=tickLearnReturn(screen==='settings'?pathname.replace(/\/$/,''):searchParams.get('next'),language);
       if(screen==='signup')return Response.redirect(tickLearnAuthLink(destination,language,'signup'),303);
       return Response.redirect(tickLearnEntryLink(destination,language,origin===tickMinderApexOrigin?'apex':'www'),303);
@@ -93,7 +93,7 @@ export default {
       }
     }
     response=await app.fetch(request,bindings,ctx);
-    const privateLearningPage=(origin===tickLearnStudyOrigin&&(screen==='study'||screen==='settings'||tikQuizRoute(pathname)))||
+    const privateLearningPage=screen==='access'||(origin===tickLearnStudyOrigin&&(screen==='study'||screen==='settings'||tikQuizRoute(pathname)))||
       (origin===catalogOrigin&&tickLearnGamePath(pathname));
     if(privateLearningPage){
       const headers=new Headers(response.headers);

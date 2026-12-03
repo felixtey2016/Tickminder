@@ -302,6 +302,47 @@ const learnEntry=await load('app/api/ticklearn/entry/route.ts');
 const learnSession=await load('app/api/ticklearn/session/route.ts');
 const www='https://www.tickminder.com', apex='https://tickminder.com', study='https://study.tickminder.com';
 const learn='https://learn.tickminder.com';
+const {tickLearnAccountIssue}=await load('lib/ticklearn-access.ts');
+const gameTarget=game.catalogOrigin+'/?lang=en';
+env.WATCH_PREVIEW_APP_ALIASES=study;
+for (const [id,issue] of [['pending','pending'], ['initial','setup']]) {
+  await login(id);
+  assert.equal(tickLearnAccountIssue(await currentIdentity()),issue);
+  const gameEntry=await gameEntryApi.GET(new Request(study+'/api/ticklearn/game?'+new URLSearchParams({next:gameTarget})));
+  assert.equal(gameEntry.status,303);
+  const access=new URL(gameEntry.headers.get('location'));
+  assert.equal(access.origin+access.pathname,study+'/ticklearn/access');
+  assert.equal(access.searchParams.get('next'),gameTarget);
+  const playEntry=await playRoute.GET(new Request(study+'/api/watch-preview/authorize?'+new URLSearchParams({challenge:watch.watchToken(),learn:'1',lang:'en'})),{params:Promise.resolve({action:'authorize'})});
+  assert.equal(playEntry.status,303);
+  assert.equal(new URL(playEntry.headers.get('location')).pathname,'/ticklearn/access');
+}
+
+delete env.WATCH_PREVIEW_APP_ALIASES;
+
+const logoutRequest=(origin,accountId,method='DELETE')=>new Request(www+'/api/auth',{
+  method,headers:{origin,...(accountId?{'X-TickLearn-Logout-Account':accountId}:{}),
+    ...(method==='OPTIONS'?{'Access-Control-Request-Method':'DELETE','Access-Control-Request-Headers':'x-ticklearn-logout-account'}:{})},
+});
+const preflight=authRoute.OPTIONS(logoutRequest(study,null,'OPTIONS'));
+assert.equal(preflight.status,204);
+assert.equal(preflight.headers.get('access-control-allow-origin'),study);
+assert.equal(preflight.headers.get('access-control-allow-credentials'),'true');
+assert.equal(authRoute.OPTIONS(logoutRequest(learn,null,'OPTIONS')).status,403);
+await login('alpha');
+const otherDevice=token;
+await login('alpha');
+assert.equal((await authRoute.DELETE(logoutRequest(learn,'alpha'))).status,403);
+assert.equal((await authRoute.DELETE(logoutRequest(study,null))).status,400);
+const differentAccount=await authRoute.DELETE(logoutRequest(study,'beta'));
+assert.equal(differentAccount.headers.get('set-cookie'),null);
+assert.equal((await currentIdentity()).account.id,'alpha');
+const signedOut=await authRoute.DELETE(logoutRequest(study,'alpha'));
+assert.equal(signedOut.status,200);
+assert.match(signedOut.headers.get('set-cookie'),/^tuition_session=;/);
+assert.equal(await currentIdentity(),null);
+token=otherDevice;
+assert.equal((await currentIdentity()).account.id,'alpha','browser logout leaves the other device signed in');
 const entryUrl=study+'/api/ticklearn/entry?lang=zh';
 const session=study+'/api/ticklearn/session';
 const probe=(origin=learn)=>learnSession.GET(new Request(session,{headers:{origin}}));

@@ -1,5 +1,5 @@
 import {TickLearnPreferences} from '@/components/ticklearn-preferences';
-import {TickLearnBack,TickLearnNavigation} from '@/components/ticklearn-navigation';
+import {TickLearnBack,TickLearnNavigation,TickLearnSessionHistory} from '@/components/ticklearn-navigation';
 import {cookies} from 'next/headers';
 import {catalogMinderCookie} from '@/lib/tickgame-demo';
 import {tickLearnAccountOrigin,tickLearnStudyOrigin,tickMinderApexOrigin,tickMinderEntryQuery,type TickMinderEntry} from '@/lib/ticklearn-routes';
@@ -21,7 +21,7 @@ export async function TickGameShell({language,backTo,backHref,children,learning=
     ? (language==="zh" ? "返回" : "Back")
     : (language==="zh" ? "返回 Tickminder" : "Back to Tickminder");
   return <main className={'legal-shell legal-reader tickgame-shell'+(learning?' ticklearn-app-view':'')} lang={language==="zh" ? "zh-CN" : "en"} data-testid="tickgame-admin-page">
-    {learning&&<TickLearnNavigation active="game" language={language} minderEntry={minderEntry}/>}
+    {learning ? <TickLearnNavigation active="game" language={language} minderEntry={minderEntry}/> : <TickLearnSessionHistory/>}
     <header className="legal-topbar">
       <a href={'/?lang='+language+tickMinderEntryQuery(minderEntry)} className="legal-brand tickgame-brand">
         <img src="/branding/tickgame-logo.webp" width={72} height={72} alt=""/>

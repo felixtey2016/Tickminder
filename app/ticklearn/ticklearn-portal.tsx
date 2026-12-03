@@ -8,6 +8,7 @@ import type {TickLearnDashboardData} from '@/lib/ticklearn-dashboard';
 import {TickLearnDashboard} from './ticklearn-dashboard';
 import {tickLearnCallingCode,tickLearnNationalPhone} from '@/lib/ticklearn-phone';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog';
+import {signOutLearningBrowser} from '@/lib/ticklearn-browser-session';
 import {setLanguage} from '@/lib/i18n';
 import {tickLearnAccountOrigin, tickLearnAuthLink, tickLearnContinue, tickLearnEntryLink, tickLearnOrigin, tickLearnLanguages, tickLearnProductLanguage, tickLearnReturn, tickLearnStudyOrigin,
   tickMinderEntryQuery, type TickMinderEntry, type TickLearnLanguage} from '@/lib/ticklearn-routes';
@@ -85,8 +86,8 @@ function TickLearnPhoneField({label,hint}:{label:string;hint:string}) {
   </label>;
 }
 
-export function TickLearnPortal({language, next, screen, name, dashboard, googleBridge, googleLinking, minderEntry}: {
-  language: TickLearnLanguage; next: string; screen: 'login' | 'signup' | 'study' | 'settings'; name?: string; dashboard: TickLearnDashboardData|null; googleBridge: boolean; googleLinking: boolean; minderEntry?: TickMinderEntry;
+export function TickLearnPortal({language, next, screen, name, accountId, dashboard, googleBridge, googleLinking, minderEntry}: {
+  language: TickLearnLanguage; next: string; screen: 'login' | 'signup' | 'study' | 'settings'; name?: string; accountId?: string; dashboard: TickLearnDashboardData|null; googleBridge: boolean; googleLinking: boolean; minderEntry?: TickMinderEntry;
 }) {
   const copy = words[language], signup = screen === 'signup', study = screen === 'study', settings = screen === 'settings';
   const privateScreen = study || settings;
@@ -110,7 +111,7 @@ export function TickLearnPortal({language, next, screen, name, dashboard, google
       const payload = await response.json() as {ok?:boolean;error?:string;needsPhone?:boolean};
       if (response.ok && payload.ok) {
         const destination = tickLearnReturn(next,language);
-        window.location.assign(googleBridge ? tickLearnEntryLink(destination,language,'google') : tickLearnContinue(destination));
+        window.location.replace(googleBridge ? tickLearnEntryLink(destination,language,'google') : tickLearnContinue(destination));
         return;
       }
       if (payload.needsPhone && action==='google' && typeof data.credential==='string') {
@@ -181,8 +182,7 @@ export function TickLearnPortal({language, next, screen, name, dashboard, google
     setError('');
     setBusy(true);
     try {
-      const response = await fetch('/api/auth', {method: 'DELETE', cache: 'no-store'});
-      if (!response.ok) throw new Error();
+      await signOutLearningBrowser(accountId);
       document.documentElement.setAttribute('data-ticklearn-private-hidden','');
       window.location.replace('/ticklearn/login?lang='+language);
     } catch {setError(copy.server); setBusy(false);}

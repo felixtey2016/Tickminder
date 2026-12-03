@@ -2,7 +2,8 @@ import { registrationGroup,selectedGroup } from "@/lib/groups-server";
 import { env } from "cloudflare:workers";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import {tickLearnLogoutAccountHeader,tickLearnSessionOrigins} from "@/lib/ticklearn-routes";
 import { getDb } from "@/db";
 import { accounts, googleIdentities, localCredentials, loginAttempts, sessions } from "@/db/schema";
 import { StaleSessionCredentialError, createSession, currentIdentity, hashToken, verifyGoogleCredential, type Account } from "@/lib/auth";
@@ -121,10 +122,42 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
-  const token = (await cookies()).get("tuition_session")?.value;
-  if (token) await getDb().delete(sessions).where(eq(sessions.tokenHash, await hashToken(token)));
-  const response = NextResponse.json({ ok: true }, {headers: {"Cache-Control": "private, no-store"}});
-  response.cookies.set("tuition_session", "", {httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0});
+function logoutCors(request: Request) {
+  const source = request.headers.get('Origin');
+  const target = new URL(request.url).origin;
+  if (!source || source === target) return undefined;
+  if (!tickLearnSessionOrigins.includes(source) || !tickLearnSessionOrigins.includes(target)) return null;
+  return {'Access-Control-Allow-Origin': source, 'Access-Control-Allow-Credentials': 'true'};
+}
+
+export function OPTIONS(request: Request) {
+  const cors = logoutCors(request);
+  const headers = {'Cache-Control': 'no-store', Vary: 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers'};
+  if (!cors || request.headers.get('Access-Control-Request-Method') !== 'DELETE') {
+    return new Response(null, {status: 403, headers});
+  }
+  return new Response(null, {status: 204, headers: {...headers, ...cors,
+    'Access-Control-Allow-Methods': 'DELETE', 'Access-Control-Allow-Headers': tickLearnLogoutAccountHeader}});
+}
+
+export async function DELETE(request?: Request) {
+  const cors = request && logoutCors(request);
+  const headers = {'Cache-Control': 'private, no-store', Vary: 'Origin', ...cors};
+  if (cors === null) return NextResponse.json({ok: false}, {status: 403, headers});
+
+  const accountId = request?.headers.get(tickLearnLogoutAccountHeader);
+  if (cors && (!accountId || accountId.length > 128)) {
+    return NextResponse.json({ok: false}, {status: 400, headers});
+  }
+  const token = (await cookies()).get('tuition_session')?.value;
+  let clearCookie = !cors;
+  if (token) {
+    const session = eq(sessions.tokenHash, await hashToken(token));
+    const filter = cors && accountId ? and(session, eq(sessions.accountId, accountId)) : session;
+    const removed = await getDb().delete(sessions).where(filter).returning({accountId: sessions.accountId});
+    clearCookie ||= removed.length > 0;
+  }
+  const response = NextResponse.json({ok: true}, {headers});
+  if (clearCookie) response.cookies.set('tuition_session', '', {httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 0});
   return response;
 }

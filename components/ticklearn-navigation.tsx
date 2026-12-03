@@ -2,10 +2,16 @@ import {ArrowLeft,UserRound} from 'lucide-react';
 import {tickLearnNavStyles,tickLearnSessionScript,tickLearnNavItems,tickMinderReturnItem,type TickLearnProduct} from '@/lib/ticklearn-navigation';
 import type {TickLearnLanguage,TickMinderEntry} from '@/lib/ticklearn-routes';
 
-export function TickLearnNavigation({active,language,minderEntry}:{active?:TickLearnProduct|'home'|'settings';language:TickLearnLanguage;minderEntry?:TickMinderEntry}) {
+export function TickLearnSessionHistory() {
   return <>
     <link rel="stylesheet" href={tickLearnNavStyles} precedence="default"/>
     <script src={tickLearnSessionScript} async/>
+  </>;
+}
+
+export function TickLearnNavigation({active,language,minderEntry}:{active?:TickLearnProduct|'home'|'settings';language:TickLearnLanguage;minderEntry?:TickMinderEntry}) {
+  return <>
+    <TickLearnSessionHistory/>
     <nav className="ticklearn-product-nav" aria-label="TickLearn">
       {tickLearnNavItems(language,minderEntry).map(({key,name,href,logo}) =>
         <a key={key} href={href} aria-current={active===key?'page':undefined}>

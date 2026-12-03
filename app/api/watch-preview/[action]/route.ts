@@ -18,7 +18,7 @@ import {readAcademicCatalogue} from '@/lib/academic-catalogue-server';
 import {catalogueKey} from '@/lib/academic-catalogue';
 import {currentIdentity} from '@/lib/auth';
 import {tickLearnHomeItem} from '@/lib/ticklearn-navigation';
-import {tickLearnAuthLink,tickLearnStudyOrigin,tickMinderEntry} from '@/lib/ticklearn-routes';
+import {tickLearnAccessLink,tickLearnAuthLink,tickLearnStudyOrigin,tickMinderEntry} from '@/lib/ticklearn-routes';
 
 const headers = {'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY'};
@@ -105,8 +105,9 @@ export async function GET(request: Request, {params}: Context) {
       if (!validWatchToken(challenge)) return json({error:'invalidLink'},400);
       const account = await currentWatchViewer();
       if (!account) {
-        if(await currentIdentity())return json({error:'signIn'},403);
-        return redirect(tickLearnAuthLink(watchEntry(config,catalogParams,videoId,playlistId,playlistIndex,personal),lang));
+        const destination = watchEntry(config,catalogParams,videoId,playlistId,playlistIndex,personal);
+        if(await currentIdentity())return redirect(tickLearnAccessLink(url.origin,destination,lang));
+        return redirect(tickLearnAuthLink(destination,lang));
       }
       const code = await issueWatchHandoff(account, challenge);
       handoffParams.set('code', code);

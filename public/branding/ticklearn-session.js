@@ -1,5 +1,7 @@
 (() => {
   const root = document.documentElement;
+  if (root.hasAttribute('data-ticklearn-session-history')) return;
+  root.setAttribute('data-ticklearn-session-history', '');
   const hidden = 'data-ticklearn-private-hidden';
 
   // A history snapshot can outlive its server session. Freeze it without

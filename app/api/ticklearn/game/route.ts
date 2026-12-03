@@ -1,6 +1,7 @@
 import {currentBusinessAccount,currentIdentity} from '@/lib/auth';
+import {tickLearnAccountIssue} from '@/lib/ticklearn-access';
 import {openTickGameCatalog} from '@/lib/tickgame-demo';
-import {tickLearnAuthLink,tickLearnGameOrigin,tickLearnLanguage,tickLearnReturn,tickLearnStudyOrigin,tickMinderOrigin} from '@/lib/ticklearn-routes';
+import {tickLearnAccessLink,tickLearnAuthLink,tickLearnGameOrigin,tickLearnLanguage,tickLearnReturn,tickLearnStudyOrigin,tickMinderOrigin} from '@/lib/ticklearn-routes';
 
 const headers = {'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'};
 
@@ -11,8 +12,8 @@ export async function GET(request:Request) {
   const language = destination.searchParams.get('lang')==='en' ? 'en' : 'zh';
   const identity = await currentIdentity();
   if(!identity)return Response.redirect(tickLearnAuthLink(destination,language),303);
-  if(identity.account.role==='pending'||identity.local?.mustChangePassword) {
-    return new Response(language==='zh'?'请先完成账号设置。':'Complete your account setup first.',{status:403,headers});
+  if(tickLearnAccountIssue(identity)) {
+    return new Response(null,{status:303,headers:{...headers,Location:tickLearnAccessLink(url.origin,destination,language)}});
   }
   destination.searchParams.delete('minder');
   const minderOrigin = url.searchParams.get('from')==='minder' && identity.account.role!=='learner' ? tickMinderOrigin(url.origin) : null;

@@ -23,6 +23,17 @@ export function tickMinderOrigin(value:unknown) {
   return value === tickLearnAccountOrigin || value === tickMinderApexOrigin ? value : null;
 }
 
+export const tickLearnSessionOrigins = [tickLearnStudyOrigin, tickLearnAccountOrigin, tickMinderApexOrigin] as readonly string[];
+export const tickLearnLogoutAccountHeader = 'X-TickLearn-Logout-Account';
+
+export function tickLearnAccessLink(origin: string, destination: string | URL, language: TickLearnLanguage) {
+  const host = tickLearnSessionOrigins.includes(origin) ? origin : tickLearnStudyOrigin;
+  const url = new URL('/ticklearn/access', host);
+  url.searchParams.set('next', tickLearnReturn(String(destination), language).href);
+  url.searchParams.set('lang', language);
+  return url.href;
+}
+
 export type TickMinderEntry = 'www' | 'apex';
 
 export function tickMinderEntry(value: unknown): TickMinderEntry | undefined {
