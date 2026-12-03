@@ -30,7 +30,7 @@ const load=createFixtureLoader({
   environmentUrl:'data:text/javascript,export const env=globalThis.__gameEditTest;',
 });
 const {studioApi,studioGames,studioCover}=(await load('lib/tickgame-studio-server.ts')).module;
-const {tickGameCatalogRoute}= (await load('lib/tickgame-demo.ts')).module;
+const {tickGameCatalogRoute,tickGameAsset,gameOrigin}= (await load('lib/tickgame-demo.ts')).module;
 const id='bfecc31e-cc17-46e1-8935-383a7caa69fb',version='d199eca4-a37d-424b-820e-3217dcfdc71e';
 const inventory='studio/v1/catalog.json';
 await bucket.put(inventory,JSON.stringify([{id,version,title:'Existing game',subject:'Sejarah',
@@ -69,9 +69,21 @@ assert.equal(reopened.cover.version,state.cover.version);
 access='reader';
 assert.equal((await catalog('/play?game='+id)).status,303);
 assert.equal((await catalog('/covers/'+id)).status,200);
+assert.equal((await edit(id,version,2,{fields:{published:'true',freeAccess:'false'}})).status,200);
+access='free';
+const locked=await catalog('/play?game='+id);
+assert.equal(locked.status,404,'a published premium game does not issue a launch ticket to a free account');
+assert.equal(locked.headers.get('location'),null);
+assert.equal((await catalog('/play?game='+id+'&version='+version)).status,404,'preview remains admin-only');
+const unsigned=await tickGameAsset(new Request(gameOrigin+'/bundle/'+id+'/'+version+'/invalid/index.html'),bucket);
+assert.equal(unsigned.status,404,'game files still require a signed launch ticket');
+access='reader';
+assert.equal((await catalog('/play?game='+id)).status,303,'an entitled account can still start the game');
 assert.equal((await edit('sejarah-bab-1','legacy',0)).status,200);
 assert.equal((await catalog('/play')).status,404);
 assert.equal((await studioGames(bucket)).filter(game=>game.id==='sejarah-bab-1').length,1);
 assert.equal((await edit('sejarah-bab-1','legacy',1,{fields:{published:'true'}})).status,200);
 assert.equal((await catalog('/play')).status,303);
+access='free';
+assert.equal((await catalog('/play')).status,404,'the built-in game also enforces the premium setting');
 console.log('PASS TickGame edit, cover replacement, stale edits, unpublishing and republishing, including the built-in game.');

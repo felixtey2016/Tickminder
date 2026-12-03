@@ -112,6 +112,7 @@ export function watchPreviewPage(language: Language, managementUrl: string, entr
     <div>
      <h1 id="library-title">${t('视频库','Video library')}</h1>
      ${options.freeQuota?.unlimited ? `<p class="muted">${t('免费方案 · 不限观看次数','Free plan · Unlimited video viewing')}</p>` : remaining === undefined ? '' : `<p class="muted">${t(`免费方案 · 今日还可看 ${remaining} / ${dailyLimit} 部新视频`, `Free plan · ${remaining} of ${dailyLimit} new videos left today`)}</p>`}
+     ${options.freeQuota ? `<p class="muted">${t('高级账号可解锁更多视频。本中心补习学生可观看完整视频库。','Premium accounts unlock more videos. Students enrolled at our tuition centre get access to the full library.')}</p>` : ''}
     </div>
     ${options.canEditVideos ? `<button type="button" class="primary-button" id="add-video">${icon('plus')}${t('添加视频','Add video')}</button>` : ''}
    </div>

@@ -123,7 +123,7 @@
   color: var(--ui-text);
   text-decoration: none;
 }
-.tickgame-card:hover { border-color: var(--ui-accent); }
+a.tickgame-card:hover { border-color: var(--ui-accent); }
 .tickgame-card:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
 .tickgame-card img {
   display: block;
@@ -135,6 +135,17 @@
 }
 .tickgame-card span { display: grid; gap: 4px; padding: 12px; }
 .tickgame-card small { color: var(--ui-muted); }
+.tickgame-card small.tickgame-card-lock {
+  color: var(--ui-text);
+  font-weight: 650;
+}
+.tickgame-card-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: var(--ui-surface-muted);
+  color: var(--ui-muted);
+}
 @media (max-width: 560px) {
   .tickgame-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tickgame-card span { padding: 9px; }

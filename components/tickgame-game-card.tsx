@@ -1,23 +1,35 @@
+import {LockKeyhole} from 'lucide-react';
 import {tickMinderEntryQuery,type TickMinderEntry} from '@/lib/ticklearn-routes';
 import {builtinGameId,studioGamePath,type StudioGame} from '@/lib/tickgame-studio-schema';
 
-export function GameCards({language,games=[],administrator=false,minderEntry}:{
-  language:"zh"|"en";games?:StudioGame[];administrator?:boolean;minderEntry?:TickMinderEntry;
+export function GameCards({language,games=[],administrator=false,minderEntry,freeFlags}:{
+  language:"zh"|"en";games?:StudioGame[];administrator?:boolean;minderEntry?:TickMinderEntry;freeFlags?:ReadonlyMap<string,boolean>|null;
 }) {
-  const cards=games.map(game=>({id:game.id,name:game.title,detail:game.subject,path:studioGamePath(game.id),published:game.published!==false,
+  const cards=games.map(game=>({id:game.id,name:game.title,detail:game.subject,path:studioGamePath(game.id),published:game.published!==false, locked:!!freeFlags && freeFlags.get(game.id)!==true,
     cover:'/covers/'+(game.id===builtinGameId?'sej-f4-bab-1':game.id)+'?cover='+encodeURIComponent(game.cover.version)}));
-  return <ul className="tickgame-grid">
-    {cards.map(game=><li key={game.path} className={administrator?'tickgame-card-with-edit':undefined}>
-      <a className="tickgame-card" href={game.path+'?lang='+language+tickMinderEntryQuery(minderEntry)}>
-        <img src={game.cover} alt="" width={640} height={360} loading="lazy" decoding="async"/>
-        <span>
-          <strong>{game.name}</strong>
-          <small>{game.detail}{administrator&&!game.published?(language==='zh'?' · 未公开':' · Unpublished'):''}</small>
-        </span>
-      </a>
-      {administrator&&<a className="tickgame-fullscreen-button" href={'/studio?'+new URLSearchParams({lang:language,game:game.id,edit:'1'})}>{language==='zh'?'编辑':'Edit'}</a>}
-    </li>)}
-  </ul>;
+  return <>
+    {cards.some(game=>game.locked)&&<p>{language==='zh'?'本中心补习学生可解锁完整游戏库。':'Students enrolled at our tuition centre can unlock the full game library.'}</p>}
+    <ul className="tickgame-grid">
+      {cards.map(game=>{
+        const content=<>
+          {game.locked
+            ? <div className="tickgame-card-preview" aria-hidden="true"><LockKeyhole size={34}/></div>
+            : <img src={game.cover} alt="" width={640} height={360} loading="lazy" decoding="async"/>}
+          <span>
+            <strong>{game.name}</strong>
+            <small>{game.detail}{administrator&&!game.published?(language==='zh'?' · 未公开':' · Unpublished'):''}</small>
+            {game.locked&&<small className="tickgame-card-lock">{language==='zh'?'高级账号专享':'Premium accounts only'}</small>}
+          </span>
+        </>;
+        return <li key={game.path} className={administrator?'tickgame-card-with-edit':undefined}>
+          {game.locked
+            ? <div className="tickgame-card tickgame-card-locked">{content}</div>
+            : <a className="tickgame-card" href={game.path+'?lang='+language+tickMinderEntryQuery(minderEntry)}>{content}</a>}
+          {administrator&&<a className="tickgame-fullscreen-button" href={'/studio?'+new URLSearchParams({lang:language,game:game.id,edit:'1'})}>{language==='zh'?'编辑':'Edit'}</a>}
+        </li>;
+      })}
+    </ul>
+  </>;
 }
 
 export function gamePageSize(amount?:string){

@@ -10,14 +10,14 @@ export default async function SejarahGames({searchParams}: {searchParams: Promis
   const language=query.lang==="en" ? "en" : "zh";
   const minderEntry=tickMinderEntry(query.minderFrom);
   const access=await requireTickGameCatalog(language);
-  const all=(await studioGames()).filter(game=>game.subject.toLowerCase()==='sejarah'&&(access==='admin'||game.published!==false));
-  const free=access==='free'?await tickLearnGameFreeFlags(all):null;
-  const games=free?all.filter(game=>free.get(game.id)):all;
+  const games=(await studioGames()).filter(game=>game.subject.toLowerCase()==='sejarah'&&(access==='admin'||game.published!==false));
   const limit=gamePageSize(query.limit);
+  const cards=games.slice(0,limit);
+  const freeFlags=access==='free'?await tickLearnGameFreeFlags(cards):null;
   return <TickGameShell language={language} backTo="subjects" learning={access!=='admin'} minderEntry={minderEntry}>
     <div className="tickgame-demo">
       <h1>Sejarah</h1>
-      <GameCards minderEntry={minderEntry} games={games.slice(0,limit)} administrator={access==='admin'} language={language}/>
+      <GameCards minderEntry={minderEntry} games={cards} freeFlags={freeFlags} administrator={access==='admin'} language={language}/>
       {games.length>limit&&<a className="tickgame-fullscreen-button"
         href={'/sejarah?'+new URLSearchParams({lang:language,limit:String(limit+24)})+tickMinderEntryQuery(minderEntry)}>
         {language==='zh'?'加载更多':'Load more'}

@@ -220,7 +220,8 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
         {free && section==='bank' && <p className="ticklearn-free-note">{free.unlimited
           ? label('免费方案 · 不限刷题次数','Free plan · Unlimited quiz attempts')
           : label(`免费方案 · 可访问 ${free.quizzes} 份测验 · 每天最多作答 ${free.dailyAttempts} 次`,
-            `Free plan · ${free.quizzes} quizzes · Up to ${free.dailyAttempts} attempts a day`)}</p>}
+            `Free plan · ${free.quizzes} quizzes · Up to ${free.dailyAttempts} attempts a day`)}{' '}
+          {label('高级账号可解锁更多测验。本中心补习学生可使用完整题库。','Premium accounts unlock more quizzes. Students enrolled at our tuition centre get access to the full library.')}</p>}
         {showTabs && <nav aria-label={TICK_QUIZ_NAME} className="tikquiz-nav">
           {nav.filter(item => item.visible).map(item => <a key={item.section} href={quizHref(tikQuizPath(item.section))}
             aria-current={section === item.section ? 'page' : undefined}
