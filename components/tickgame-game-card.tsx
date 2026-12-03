@@ -12,9 +12,10 @@ export function GameCards({language,games=[],administrator=false,minderEntry,fre
     <ul className="tickgame-grid">
       {cards.map(game=>{
         const content=<>
-          {game.locked
-            ? <div className="tickgame-card-preview" aria-hidden="true"><LockKeyhole size={34}/></div>
-            : <img src={game.cover} alt="" width={640} height={360} loading="lazy" decoding="async"/>}
+          <div className="tickgame-card-preview">
+            <img src={game.cover} alt="" width={640} height={360} loading="lazy" decoding="async"/>
+            {game.locked&&<div className="tickgame-card-lock-badge" aria-hidden="true"><LockKeyhole size={16}/></div>}
+          </div>
           <span>
             <strong>{game.name}</strong>
             <small>{game.detail}{administrator&&!game.published?(language==='zh'?' · 未公开':' · Unpublished'):''}</small>

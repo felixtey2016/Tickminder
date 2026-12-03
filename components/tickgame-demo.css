@@ -140,11 +140,23 @@ a.tickgame-card:hover { border-color: var(--ui-accent); }
   font-weight: 650;
 }
 .tickgame-card-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--ui-surface);
+}
+.tickgame-card-locked .tickgame-card-preview img { opacity: .92; }
+.tickgame-card-lock-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
   display: grid;
   place-items: center;
-  aspect-ratio: 16 / 9;
-  background: var(--ui-surface-muted);
-  color: var(--ui-muted);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 1px 5px #0003;
 }
 @media (max-width: 560px) {
   .tickgame-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

@@ -227,8 +227,8 @@ export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) 
     if(version&&(access!=='admin'||!uploadId.safeParse(version).success))return missing();
     const source=version ? await studioDraft(bucket,game,version)
       : (await studioGames(bucket)).find(item=>item.id===game);
-    if(!source||(!version&&access!=='admin'&&'published' in source&&source.published===false)||
-      (access==='free'&&!await tickLearnGameIsFree({id:game,version:source.version,freeAccess:source.freeAccess,accessVersion:'accessVersion' in source ? source.accessVersion : undefined})))return missing();
+    // Catalogue thumbnails are visible for published games. This route only serves the cover image.
+    if(!source||(!version&&access!=='admin'&&'published' in source&&source.published===false))return missing();
     const object=await studioCover(bucket,game,source.cover,request.method==='HEAD');
     if(!object)return missing();
     return new Response('body' in object ? object.body as ReadableStream : null,{headers:{...privateHeaders,
