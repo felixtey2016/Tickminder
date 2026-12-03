@@ -86,8 +86,8 @@ function TickLearnPhoneField({label,hint}:{label:string;hint:string}) {
   </label>;
 }
 
-export function TickLearnPortal({language, next, screen, name, accountId, dashboard, googleBridge, googleLinking, minderEntry}: {
-  language: TickLearnLanguage; next: string; screen: 'login' | 'signup' | 'study' | 'settings'; name?: string; accountId?: string; dashboard: TickLearnDashboardData|null; googleBridge: boolean; googleLinking: boolean; minderEntry?: TickMinderEntry;
+export function TickLearnPortal({language, next, screen, name, dashboard, googleBridge, googleLinking, minderEntry}: {
+  language: TickLearnLanguage; next: string; screen: 'login' | 'signup' | 'study' | 'settings'; name?: string; dashboard: TickLearnDashboardData|null; googleBridge: boolean; googleLinking: boolean; minderEntry?: TickMinderEntry;
 }) {
   const copy = words[language], signup = screen === 'signup', study = screen === 'study', settings = screen === 'settings';
   const privateScreen = study || settings;
@@ -182,14 +182,14 @@ export function TickLearnPortal({language, next, screen, name, accountId, dashbo
     setError('');
     setBusy(true);
     try {
-      await signOutLearningBrowser(accountId);
+      await signOutLearningBrowser();
       document.documentElement.setAttribute('data-ticklearn-private-hidden','');
       window.location.replace('/ticklearn/login?lang='+language);
     } catch {setError(copy.server); setBusy(false);}
   }
 
   return <main className={'ticklearn-portal'+(privateScreen?' ticklearn-app-view':'')} lang={language}>
-    {privateScreen&&<TickLearnNavigation active={settings?'settings':'home'} language={language} minderEntry={minderEntry}/>}
+    {privateScreen&&<TickLearnNavigation verifySession active={settings?'settings':'home'} language={language} minderEntry={minderEntry}/>}
     <header className="ticklearn-portal-top">
       <a href={(privateScreen?'/ticklearn/study':tickLearnOrigin+'/')+'?lang='+language+tickMinderEntryQuery(minderEntry)}><img src="/branding/ticklearn-logo.png" width="44" height="40" alt=""/>TickLearn</a>
       <div className="ticklearn-header-actions">

@@ -27,7 +27,7 @@ export default async function Page({params, searchParams}: {
   if (identity && (screen === 'access' || issue)) {
     const entry = minderEntry ?? tickMinderEntry(destination.searchParams.get('minderFrom'));
     return <TickLearnAccessStatus issue={issue || 'unavailable'} destination={destination.href} language={language}
-      accountId={identity.account.id} setupOrigin={entry === 'apex' ? tickMinderApexOrigin : tickLearnAccountOrigin}/>;
+      setupOrigin={entry === 'apex' ? tickMinderApexOrigin : tickLearnAccountOrigin}/>;
   }
   if (screen === 'access') redirect(tickLearnAuthLink(destination, language));
   if (!privateScreen && identity) redirect(tickLearnContinue(destination).href);
@@ -35,5 +35,5 @@ export default async function Page({params, searchParams}: {
     console.error('TickLearn dashboard failed',error);
     return null;
   }) : null;
-  return <TickLearnPortal minderEntry={minderEntry} dashboard={dashboard} googleBridge={googleBridge} googleLinking={googleBridge && query.link === '1'} screen={screen} language={language} next={destination.href} name={identity?.account.name} accountId={identity?.account.id}/>;
+  return <TickLearnPortal minderEntry={minderEntry} dashboard={dashboard} googleBridge={googleBridge} googleLinking={googleBridge && query.link === '1'} screen={screen} language={language} next={destination.href} name={identity?.account.name}/>;
 }

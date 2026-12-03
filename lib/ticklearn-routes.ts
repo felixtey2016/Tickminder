@@ -24,7 +24,6 @@ export function tickMinderOrigin(value:unknown) {
 }
 
 export const tickLearnSessionOrigins = [tickLearnStudyOrigin, tickLearnAccountOrigin, tickMinderApexOrigin] as readonly string[];
-export const tickLearnLogoutAccountHeader = 'X-TickLearn-Logout-Account';
 
 export function tickLearnAccessLink(origin: string, destination: string | URL, language: TickLearnLanguage) {
   const host = tickLearnSessionOrigins.includes(origin) ? origin : tickLearnStudyOrigin;

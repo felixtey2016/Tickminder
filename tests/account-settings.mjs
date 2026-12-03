@@ -320,27 +320,41 @@ for (const [id,issue] of [['pending','pending'], ['initial','setup']]) {
 
 delete env.WATCH_PREVIEW_APP_ALIASES;
 
-const logoutRequest=(origin,accountId,method='DELETE')=>new Request(www+'/api/auth',{
-  method,headers:{origin,...(accountId?{'X-TickLearn-Logout-Account':accountId}:{}),
-    ...(method==='OPTIONS'?{'Access-Control-Request-Method':'DELETE','Access-Control-Request-Headers':'x-ticklearn-logout-account'}:{})},
+const logoutRequest=(origin,target,method='DELETE')=>new Request(target+'/api/auth',{
+  method,headers:{origin,...(method==='OPTIONS'?{'Access-Control-Request-Method':'DELETE'}:{})},
 });
-const preflight=authRoute.OPTIONS(logoutRequest(study,null,'OPTIONS'));
+const preflight=authRoute.OPTIONS(logoutRequest(study,www,'OPTIONS'));
 assert.equal(preflight.status,204);
 assert.equal(preflight.headers.get('access-control-allow-origin'),study);
 assert.equal(preflight.headers.get('access-control-allow-credentials'),'true');
-assert.equal(authRoute.OPTIONS(logoutRequest(learn,null,'OPTIONS')).status,403);
+assert.equal(authRoute.OPTIONS(logoutRequest(learn,www,'OPTIONS')).status,403);
+assert.equal(authRoute.OPTIONS(logoutRequest(www,learn,'OPTIONS')).status,403);
 await login('alpha');
 const otherDevice=token;
-await login('alpha');
-assert.equal((await authRoute.DELETE(logoutRequest(learn,'alpha'))).status,403);
-assert.equal((await authRoute.DELETE(logoutRequest(study,null))).status,400);
-const differentAccount=await authRoute.DELETE(logoutRequest(study,'beta'));
-assert.equal(differentAccount.headers.get('set-cookie'),null);
-assert.equal((await currentIdentity()).account.id,'alpha');
-const signedOut=await authRoute.DELETE(logoutRequest(study,'alpha'));
+await login('beta');
+const siblingToken=token;
+const savedGoogleBridge=googleBridgeToken;
+googleBridgeToken=(await createSession('alpha')).token;
+const bridgeBeforeLogout=googleBridgeToken;
+assert.equal((await authRoute.HEAD()).status,204);
+assert.equal((await authRoute.DELETE(logoutRequest(learn,www))).status,403);
+assert.equal((await authRoute.DELETE(logoutRequest(study,learn))).status,403);
+assert.equal((await currentIdentity()).account.id,'beta');
+const signedOut=await authRoute.DELETE(logoutRequest(study,www));
 assert.equal(signedOut.status,200);
-assert.match(signedOut.headers.get('set-cookie'),/^tuition_session=;/);
+assert(signedOut.headers.getSetCookie().some(value=>value.startsWith('tuition_session=;')));
+assert(signedOut.headers.getSetCookie().some(value=>value.startsWith('__Host-ticklearn-google-session=;')));
+assert.equal(await currentIdentity(),null,'a different TickMinder account is still signed out from this browser');
+assert.equal((await authRoute.HEAD()).status,401);
+token=bridgeBeforeLogout;
+assert.equal(await currentIdentity(),null,'a pending Google handoff cannot restore the browser session');
+googleBridgeToken='';
+await login('beta');
+assert.equal((await authRoute.DELETE(logoutRequest(www,study))).status,200);
+assert.equal(await currentIdentity(),null,'logout also works from TickMinder to TickLearn');
+token=siblingToken;
 assert.equal(await currentIdentity(),null);
+googleBridgeToken=savedGoogleBridge;
 token=otherDevice;
 assert.equal((await currentIdentity()).account.id,'alpha','browser logout leaves the other device signed in');
 const entryUrl=study+'/api/ticklearn/entry?lang=zh';
@@ -408,8 +422,12 @@ assert.equal(tickLearnReturn(marketingHome+'about','zh').origin,study);
 assert.equal(tickLearnReturn('https://learn.tickminder.com.example.invalid/','zh').origin,study);
 assert.equal(tickLearnReturn(www+'/quizzes/history?lang=en','en').href,study+'/quizzes/history?lang=en&learn=1');
 assert.equal(tickLearnReturn('https://tickplay.tickminder.com/videos/abc?enter=1','en').searchParams.get('from'),study);
-await authRoute.DELETE();
-assert.equal((await probe()).status,401,'logout revokes only the Study session');
+// The Google handoff cookie is host-only on TickMinder's www host.
+const businessGoogleCookie=googleBridgeToken;
+googleBridgeToken='';
+await authRoute.DELETE(new Request(study+'/api/auth',{method:'DELETE',headers:{origin:study}}));
+googleBridgeToken=businessGoogleCookie;
+assert.equal((await probe()).status,401,'local logout revokes the Study host session');
 token=liveSource;
 assert.equal((await currentIdentity()).account.id,'alpha');
 const googleBegin=await requestEntry(entryUrl+'&source=google');

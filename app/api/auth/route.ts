@@ -2,8 +2,8 @@ import { registrationGroup,selectedGroup } from "@/lib/groups-server";
 import { env } from "cloudflare:workers";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { and, eq } from "drizzle-orm";
-import {tickLearnLogoutAccountHeader,tickLearnSessionOrigins} from "@/lib/ticklearn-routes";
+import { eq, inArray } from "drizzle-orm";
+import {tickLearnGoogleCookie,tickLearnSessionOrigins} from "@/lib/ticklearn-routes";
 import { getDb } from "@/db";
 import { accounts, googleIdentities, localCredentials, loginAttempts, sessions } from "@/db/schema";
 import { StaleSessionCredentialError, createSession, currentIdentity, hashToken, verifyGoogleCredential, type Account } from "@/lib/auth";
@@ -43,6 +43,11 @@ export async function GET(request: Request) {
   const identity = await currentIdentity();
   const account = identity?.account, local = identity?.local, google = identity?.google;
   return NextResponse.json(await authPayload(request, account, local, google), {headers: {"Cache-Control": "no-store"}});
+}
+
+export async function HEAD() {
+  const identity = await currentIdentity();
+  return new Response(null, {status: identity ? 204 : 401, headers: {'Cache-Control': 'private, no-store'}});
 }
 
 export async function POST(request: Request) {
@@ -137,7 +142,9 @@ export function OPTIONS(request: Request) {
     return new Response(null, {status: 403, headers});
   }
   return new Response(null, {status: 204, headers: {...headers, ...cors,
-    'Access-Control-Allow-Methods': 'DELETE', 'Access-Control-Allow-Headers': tickLearnLogoutAccountHeader}});
+    'Access-Control-Allow-Methods': 'DELETE',
+    // A tab opened before deployment can still send the old account header.
+    'Access-Control-Allow-Headers': 'X-TickLearn-Logout-Account'}});
 }
 
 export async function DELETE(request?: Request) {
@@ -145,19 +152,20 @@ export async function DELETE(request?: Request) {
   const headers = {'Cache-Control': 'private, no-store', Vary: 'Origin', ...cors};
   if (cors === null) return NextResponse.json({ok: false}, {status: 403, headers});
 
-  const accountId = request?.headers.get(tickLearnLogoutAccountHeader);
-  if (cors && (!accountId || accountId.length > 128)) {
-    return NextResponse.json({ok: false}, {status: 400, headers});
+  const jar = await cookies();
+  const cookieNames = ['tuition_session', tickLearnGoogleCookie];
+  const tokens = cookieNames.flatMap(name => {
+    const token = jar.get(name)?.value;
+    return token ? [token] : [];
+  });
+  if (tokens.length) {
+    const hashes = await Promise.all(tokens.map(hashToken));
+    await getDb().delete(sessions).where(inArray(sessions.tokenHash, hashes));
   }
-  const token = (await cookies()).get('tuition_session')?.value;
-  let clearCookie = !cors;
-  if (token) {
-    const session = eq(sessions.tokenHash, await hashToken(token));
-    const filter = cors && accountId ? and(session, eq(sessions.accountId, accountId)) : session;
-    const removed = await getDb().delete(sessions).where(filter).returning({accountId: sessions.accountId});
-    clearCookie ||= removed.length > 0;
-  }
+
   const response = NextResponse.json({ok: true}, {headers});
-  if (clearCookie) response.cookies.set('tuition_session', '', {httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 0});
+  for (const name of cookieNames) {
+    response.cookies.set(name, '', {httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 0});
+  }
   return response;
 }

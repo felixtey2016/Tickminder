@@ -28,8 +28,8 @@ const copy = {
   },
 };
 
-export function TickLearnAccessStatus({issue,destination,language,accountId,setupOrigin}: {
-  issue: TickLearnAccountIssue; destination: string; language: TickLearnLanguage; accountId: string; setupOrigin?: string;
+export function TickLearnAccessStatus({issue,destination,language,setupOrigin}: {
+  issue: TickLearnAccountIssue; destination: string; language: TickLearnLanguage; setupOrigin?: string;
 }) {
   const words = copy[language];
   const [title,description] = words[issue];
@@ -42,7 +42,7 @@ export function TickLearnAccessStatus({issue,destination,language,accountId,setu
     setBusy(true);
     setError(false);
     try {
-      await signOutLearningBrowser(accountId);
+      await signOutLearningBrowser();
       document.documentElement.setAttribute('data-ticklearn-private-hidden', '');
       window.location.replace(tickLearnAuthLink(destination, language));
     } catch {
@@ -52,7 +52,7 @@ export function TickLearnAccessStatus({issue,destination,language,accountId,setu
   }
 
   return <main className="ticklearn-portal" lang={language}>
-    <TickLearnSessionHistory/>
+    <TickLearnSessionHistory verifySession/>
     <section className="ticklearn-portal-card">
       <h1>{title}</h1>
       <p>{description}</p>

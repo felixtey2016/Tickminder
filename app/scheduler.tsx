@@ -480,7 +480,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
         } catch (error) { alertActionFailure(error); return { ok: false }; }
         finally { mutationInFlight.current = false; setBusy(false); }
     }
-    async function logout() { invalidatePrivateReads('logout',{auth:true,clear:true});try { if(!auth?.account?.groupUnavailable) await detachPushOnLogout(); await signOutLearningBrowser(auth?.account?.id); clearDialogHistory(); setModal(null); showActionToast("success", "已退出登录"); latestStateRequest.current++; revisionRef.current = null;const next={account:null,clientId:auth?.clientId||null};acceptClientAuth(next);setAuth(next); setState(null); loadedScopes.current.clear(); wantedScopes.current.clear(); scopeRequests.current.clear(); } catch (error) { setMessage(alertActionFailure(error));window.dispatchEvent(new Event('timelyo:auth-refresh')); } }
+    async function logout() { invalidatePrivateReads('logout',{auth:true,clear:true});try { if(!auth?.account?.groupUnavailable) await detachPushOnLogout(); await signOutLearningBrowser(); clearDialogHistory(); setModal(null); showActionToast("success", "已退出登录"); latestStateRequest.current++; revisionRef.current = null;const next={account:null,clientId:auth?.clientId||null};acceptClientAuth(next);setAuth(next); setState(null); loadedScopes.current.clear(); wantedScopes.current.clear(); scopeRequests.current.clear(); } catch (error) { setMessage(alertActionFailure(error));window.dispatchEvent(new Event('timelyo:auth-refresh')); } }
     async function localLogin(username: string, password: string) { if (busy) return; try {
         setBusy(true);
         setMessage("");
