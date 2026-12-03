@@ -8,7 +8,8 @@ import {quizPublicVersionSql} from '@/lib/quiz-sharing-access';
 import {quizRequestBytes} from '@/lib/quiz-server';
 import {isOwnerAccount} from '@/lib/owner';
 import {studioGames} from '@/lib/tickgame-studio-server';
-import {builtinTickGame,tickLearnGameFreeFlags} from '@/lib/ticklearn-game-access';
+import {tickLearnGameFreeFlags} from '@/lib/ticklearn-game-access';
+import {gameAccessVersion} from '@/lib/tickgame-studio-schema';
 import {tickLearnContentTiers} from '@/lib/ticklearn-tiers';
 
 const pageSize=50;
@@ -17,7 +18,7 @@ const kinds=['quiz','video','game'] as const;
 type Kind=typeof kinds[number];
 const parseKind=(value:unknown)=>kinds.find(kind=>kind===value);
 const validId=(value:unknown):value is string=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,160}$/.test(value);
-const inventory=async()=>[{...builtinTickGame,title:'Sejarah Tingkatan 4 · Bab 1'},...await studioGames()];
+const inventory=async()=>(await studioGames()).filter(game=>game.published!==false);
 const content={
   quiz:{table:'quizzes',alias:'q',from:`quizzes q JOIN quiz_versions v ON v.quiz_id=q.id AND v.group_id=q.group_id AND v.revision=q.shared_revision`,where:`q.deleted_at IS NULL AND ${quizPublicVersionSql()}`,version:'CAST(q.shared_revision AS TEXT)',title:"json_extract(v.content_json,'$.title')"},
   video:{table:'watch_preview_videos',alias:'q',from:'watch_preview_videos q',where:'1',version:"''",title:'q.title'},
@@ -45,7 +46,7 @@ export async function GET(request:Request) {
       const games=(await inventory()).filter(game=>game.title.toLowerCase().includes(search))
         .sort((a,b)=>a.title.localeCompare(b.title)||a.id.localeCompare(b.id)).slice(offset,offset+pageSize+1);
       const flags=await tickLearnGameFreeFlags(games);
-      return reply({items:games.slice(0,pageSize).map(({id,title,version})=>({id,title,version,freeAccess:flags.get(id)})),hasMore:games.length>pageSize});
+      return reply({items:games.slice(0,pageSize).map(game=>({id:game.id,title:game.title,version:gameAccessVersion(game),freeAccess:flags.get(game.id)})),hasMore:games.length>pageSize});
     }
     const source=content[kind];
     const [,rows]=await db.batch([adminActorGuard(actor),db.prepare(`SELECT q.id,${source.title} AS title,${source.version} AS version,q.ticklearn_free AS freeAccess
@@ -73,7 +74,7 @@ export async function POST(request:Request) {
     },'admin_authority_changed'));
     let write:D1PreparedStatement;
     if(kind==='game'){
-      const active=new Map((await inventory()).map(game=>[game.id,game.version]));
+      const active=new Map((await inventory()).map(game=>[game.id,gameAccessVersion(game)]));
       if(items.some(item=>active.get(item.id)!==item.version))return reply({error:'changed'},409);
       write=db.prepare(`INSERT INTO ticklearn_game_access(game_id,version,free)
         SELECT json_extract(value,'$.id'),json_extract(value,'$.version'),? FROM json_each(?) WHERE 1

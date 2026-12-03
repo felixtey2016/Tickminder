@@ -110,6 +110,9 @@
   padding: 0;
   margin: 0;
 }
+.tickgame-card-with-edit {display:flex;flex-direction:column;gap:8px}
+.tickgame-card-with-edit > .tickgame-card {flex:1;height:auto}
+.tickgame-card-with-edit > .tickgame-fullscreen-button {align-self:flex-start}
 .tickgame-card {
   display: block;
   height: 100%;
@@ -164,6 +167,9 @@
   .tickgame-shell .tickgame-back { padding-inline: 6px; }
 }
 
+.tickgame-edit-cover {display:block;width:min(100%,320px);height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px}
+.tickgame-studio label.tickgame-edit-option {display:flex;align-items:center;gap:8px}
+.tickgame-studio .tickgame-edit-option input {width:auto;min-height:0}
 .tickgame-studio-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .tickgame-upload-form, .tickgame-upload-form fieldset { display:grid; gap:14px; min-width:0; }
 .tickgame-upload-form fieldset { margin:0; border:0; padding:0; }

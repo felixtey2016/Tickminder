@@ -19,17 +19,18 @@ export default async function UploadedGame({params,searchParams}:{
   const bucket=env.TICKGAME_ASSETS;
   const version=query.version;
   if(!bucket||version&&!uploadId.safeParse(version).success)notFound();
-  const game=version ? await studioDraft(bucket,id,version) : (await studioGames(bucket)).find(item=>item.id===id);
+  const published=version?undefined:(await studioGames(bucket)).find(item=>item.id===id);
+  const game=version ? await studioDraft(bucket,id,version) : published;
   if(!game||version&&!await studioReady(bucket,id,version))notFound();
-  if(access==='free'&&!await tickLearnGameIsFree({id,version:game.version,freeAccess:game.freeAccess}))notFound();
+  if(published&&(access!=='admin'&&published.published===false||access==='free'&&!await tickLearnGameIsFree(published)))notFound();
   const src='/play?'+new URLSearchParams({game:id,...(version?{version}:{})});
   return <TickGameShell language={language} backTo="subjects" learning={access!=='admin'} minderEntry={minderEntry}>
     <div className="tickgame-demo">
       <h1>{game.title}</h1>
       {game.description&&<p>{game.description}</p>}
       {version?<p>{language==='zh'?'草稿预览':'Draft preview'}</p>:access==='admin'&&<div>
-        <a className="tickgame-fullscreen-button" href={'/studio?'+new URLSearchParams({lang:language,game:id})}>
-          {language==='zh'?'上传新版本':'Upload a new version'}
+        <a className="tickgame-fullscreen-button" href={'/studio?'+new URLSearchParams({lang:language,game:id,edit:'1'})}>
+          {language==='zh'?'编辑':'Edit'}
         </a>
       </div>}
       <TickGamePlayer language={language} title={game.subject} src={src}/>

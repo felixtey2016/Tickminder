@@ -36,15 +36,29 @@ export const gameUploadRequest = z.object({
 export type GameUploadRequest=z.infer<typeof gameUploadRequest>;
 export type GameFile=z.infer<typeof packageFile>;
 export type StudioCover={version:string; type:z.infer<typeof coverType>};
+export const builtinGameId='sejarah-bab-1';
+export const studioGameId=z.union([uploadId,z.literal(builtinGameId)]);
+export const gameSettingsRequest=z.object({
+  title:z.string().trim().min(1).max(100),
+  subject:z.string().trim().min(1).max(55),
+  description:z.string().trim().max(500),
+  version:z.union([uploadId,z.literal('legacy')]),
+  revision:z.string().regex(/^\d{1,9}$/).transform(Number),
+  published:z.enum(['true','false']).transform(value=>value==='true'),
+  freeAccess:z.enum(['true','false']).transform(value=>value==='true'),
+});
 export type StudioGame={
   id:string; version:string; title:string; subject:string; description:string;
-  cover:StudioCover; publishedAt:string; freeAccess?:boolean;
+  cover:StudioCover; publishedAt:string; freeAccess?:boolean; published?:boolean; settingsRevision?:number; accessVersion?:string;
 };
 export type StudioDraft={
   game:string; version:string; title:string; subject:string; description:string;
-  previousVersion:string|null; freeAccess?:boolean; cover:StudioCover; coverSize:number;
+  previousVersion:string|null; previousSettingsRevision?:number; freeAccess?:boolean; cover:StudioCover; coverSize:number;
   files:GameFile[]; createdAt:number;
 };
+
+export const studioGamePath=(id:string)=>id===builtinGameId?'/sejarah/bab-1':'/games/'+id;
+export const gameAccessVersion=(game:Pick<StudioGame,'accessVersion'|'version'>)=>game.accessVersion??game.version;
 
 export function detectGameCover(bytes:Uint8Array):StudioCover['type']|null {
   if ([137,80,78,71,13,10,26,10].every((code,i)=>bytes[i]===code))return 'image/png';

@@ -200,12 +200,16 @@ export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) 
     const access=await tickGameCatalogAccess(value);
     if(!bucket||!access)return missing();
     const game=url.searchParams.get('game');
-    if(!game)return access==='free'&&!await tickLearnGameIsFree(builtinTickGame)?missing():launchTickGame(bucket);
+    if(!game){
+      const builtin=(await studioGames(bucket)).find(item=>item.id===builtinTickGame.id)??builtinTickGame;
+      if(access!=='admin'&&builtin.published===false||access==='free'&&!await tickLearnGameIsFree(builtin))return missing();
+      return launchTickGame(bucket);
+    }
     if(!uploadId.safeParse(game).success)return missing();
     const preview=url.searchParams.get('version');
     if(preview&&(access!=='admin'||!uploadId.safeParse(preview).success))return missing();
     const entry=preview ? undefined : (await studioGames(bucket)).find(item=>item.id===game);
-    if(access==='free'&&(!entry||!await tickLearnGameIsFree(entry)))return missing();
+    if(entry&&access!=='admin'&&entry.published===false||access==='free'&&(!entry||!await tickLearnGameIsFree(entry)))return missing();
     const version=preview || entry?.version;
     if(!version || !await studioReady(bucket,game,version))return missing();
     const key=await signingKey(bucket);
@@ -214,25 +218,16 @@ export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) 
     return new Response(null,{status:303,headers:{...privateHeaders,Location:gameOrigin+'/bundle/'+game+'/'+version+'/'+ticket+'/'}});
 
   }
-  if (url.pathname === '/covers/sej-f4-bab-1') {
-    const value = request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-tickgame-catalog=([^;]+)/)?.[1];
-    if (!bucket || !await hasTickGameCatalogSession(value)) return missing();
-    const key = gamePrefix+'web-presplash.png';
-    const object = request.method==='HEAD' ? await bucket.head(key) : await bucket.get(key);
-    if (!object) return missing();
-    return new Response('body' in object ? object.body as ReadableStream : null,{
-      headers:{...privateHeaders,'Cache-Control':'private, max-age=600','Content-Type':'image/png','Content-Length':String(object.size)},
-    });
-  }
-  const studioImage=/^\/covers\/([a-f0-9-]{36})$/.exec(url.pathname);
+  const studioImage=/^\/covers\/([a-f0-9-]{36}|sej-f4-bab-1)$/.exec(url.pathname);
   if(studioImage){
-    const game=studioImage[1], version=url.searchParams.get('version');
+    const game=studioImage[1]==='sej-f4-bab-1'?builtinTickGame.id:studioImage[1], version=url.searchParams.get('version');
     const access=await tickGameCatalogAccess(catalogSession());
-    if(!bucket||!uploadId.safeParse(game).success||!access)return missing();
+    if(!bucket||!access)return missing();
     if(version&&(access!=='admin'||!uploadId.safeParse(version).success))return missing();
     const source=version ? await studioDraft(bucket,game,version)
       : (await studioGames(bucket)).find(item=>item.id===game);
-    if(!source)return missing();
+    if(!source||(!version&&access!=='admin'&&'published' in source&&source.published===false)||
+      (access==='free'&&!await tickLearnGameIsFree({id:game,version:source.version,freeAccess:source.freeAccess,accessVersion:'accessVersion' in source ? source.accessVersion : undefined})))return missing();
     const object=await studioCover(bucket,game,source.cover,request.method==='HEAD');
     if(!object)return missing();
     return new Response('body' in object ? object.body as ReadableStream : null,{headers:{...privateHeaders,

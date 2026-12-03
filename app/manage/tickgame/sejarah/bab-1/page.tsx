@@ -4,16 +4,19 @@ import {builtinTickGame,tickLearnGameIsFree} from '@/lib/ticklearn-game-access';
 import {requireTickGameCatalog} from "@/lib/tickgame-catalog-access";
 import {TickGameShell} from "@/components/tickgame-shell";
 import {TickGamePlayer} from "@/components/tickgame-player";
-import {sejGame} from "@/components/tickgame-game-card";
+import {studioGames} from '@/lib/tickgame-studio-server';
 
 export default async function BabOne({searchParams}: {searchParams: Promise<{lang?: string;minderFrom?:string}>}) {
   const query=await searchParams;
   const language = query.lang==="en" ? "en" : "zh";
   const minderEntry=tickMinderEntry(query.minderFrom);
   const access=await requireTickGameCatalog(language);
-  if(access==='free'&&!await tickLearnGameIsFree(builtinTickGame))notFound();
+  const game=(await studioGames()).find(item=>item.id===builtinTickGame.id)??builtinTickGame;
+  if(access!=='admin'&&game.published===false||access==='free'&&!await tickLearnGameIsFree(game))notFound();
   return <TickGameShell language={language} backTo="sejarah" learning={access!=='admin'} minderEntry={minderEntry}>
-    <h1>{sejGame.name}</h1>
-    <TickGamePlayer title={sejGame.detail} language={language}/>
+    <h1>{game.title}</h1>
+    {game.description&&<p>{game.description}</p>}
+    {access==='admin'&&<a className="tickgame-fullscreen-button" href={'/studio?'+new URLSearchParams({lang:language,game:game.id,edit:'1'})}>{language==='zh'?'编辑':'Edit'}</a>}
+    <TickGamePlayer title={game.subject} language={language}/>
   </TickGameShell>;
 }

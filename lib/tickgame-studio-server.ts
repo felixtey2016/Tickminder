@@ -1,7 +1,7 @@
 import {tickLearnContentTiers} from './ticklearn-tiers';
-import {tickLearnGameIsFree} from './ticklearn-game-access';
+import {builtinTickGame,tickLearnGameIsFree} from './ticklearn-game-access';
 import {env} from 'cloudflare:workers';
-import {detectGameCover,gameUploadRequest,uploadId} from './tickgame-studio-schema';
+import {detectGameCover,gameSettingsRequest,gameUploadRequest,maxCoverBytes,studioGameId,uploadId} from './tickgame-studio-schema';
 import type {GameUploadRequest,StudioDraft,StudioGame,StudioCover} from './tickgame-studio-schema';
 
 const inventoryKey='studio/v1/catalog.json';
@@ -13,7 +13,8 @@ export const bundlePrefix=(game:string,version:string)=>'studio/v1/versions/'+ga
 
 export async function studioGames(bucket=env.TICKGAME_ASSETS):Promise<StudioGame[]> {
   const inventory=await bucket?.get(inventoryKey);
-  return inventory ? inventory.json<StudioGame[]>() : [];
+  const games=inventory ? await inventory.json<StudioGame[]>() : [];
+  return games.some(game=>game.id===builtinTickGame.id)?games:[...games,builtinTickGame];
 }
 
 export async function studioDraft(bucket:R2Bucket,game:string,version:string) {
@@ -26,7 +27,8 @@ export async function studioReady(bucket:R2Bucket,game:string,version:string) {
 }
 
 export async function studioCover(bucket:R2Bucket,game:string,cover:StudioCover,head:boolean) {
-  return head ? bucket.head(coverKey(game,cover.version)) : bucket.get(coverKey(game,cover.version));
+  const key=game===builtinTickGame.id&&cover.version==='legacy'?'sej-f4-bab-1/1.7.1/web-presplash.png':coverKey(game,cover.version);
+  return head ? bucket.head(key) : bucket.get(key);
 }
 
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -58,7 +60,7 @@ async function create(bucket:R2Bucket,body:GameUploadRequest) {
   const cover=body.cover ? {version,type:body.cover.type} : previous!.cover;
   const draft:StudioDraft={game,version,title:body.title,subject:body.subject,description:body.description,
     freeAccess:body.freeAccess??(previous?await tickLearnGameIsFree(previous):false),
-    previousVersion:previous?.version||null,cover,coverSize:body.cover?.size||0,files:body.files,createdAt:Date.now()};
+    previousVersion:previous?.version||null,previousSettingsRevision:previous?.settingsRevision??0,cover,coverSize:body.cover?.size||0,files:body.files,createdAt:Date.now()};
   if(!await bucket.put(manifestKey(game,version),JSON.stringify(draft),writeOnce))return failure('conflict',409);
   return reply({game,version},201);
 }
@@ -107,9 +109,58 @@ async function publish(bucket:R2Bucket,draft:StudioDraft,freeAccess?:boolean) {
     const items=inventory?await inventory.json<StudioGame[]>():[];
     const current=items.find(item=>item.id===game.id);
     if(current?.version===game.version)return reply({ok:true});
-    if((current?.version||null)!==draft.previousVersion)return failure('version-conflict',409);
+    if((current?.version||null)!==draft.previousVersion||(current?.settingsRevision??0)!==(draft.previousSettingsRevision??0))return failure('version-conflict',409);
     const next=[game,...items.filter(item=>item.id!==game.id)];
     const result=await bucket.put(inventoryKey,JSON.stringify(next),{
+      onlyIf:inventory?{etagMatches:inventory.etag}:{etagDoesNotMatch:'*'},
+    });
+    if(result)return reply({ok:true});
+  }
+  return failure('conflict',409);
+}
+
+async function editGame(request:Request,bucket:R2Bucket,gameId:string) {
+  const header=request.headers.get('content-type');
+  if(!header?.startsWith('multipart/form-data;'))return failure('invalid-request');
+  const reader=request.body?.getReader();
+  if(!reader)return failure('invalid-request');
+  const chunks:Uint8Array<ArrayBuffer>[]=[];
+  let length=0;
+  try {
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      length+=value.byteLength;
+      if(length>maxCoverBytes+16_384)return failure('file-size',413);
+      chunks.push(new Uint8Array(value));
+    }
+  } finally {await reader.cancel().catch(()=>{});}
+  let form:FormData;
+  try {form=await new Response(new Blob(chunks),{headers:{'Content-Type':header}}).formData();}
+  catch {return failure('invalid-request');}
+  const data=gameSettingsRequest.safeParse(Object.fromEntries(form));
+  if(!data.success)return failure('invalid-request');
+  const input=data.data;
+  const cover=form.get('cover');
+  if(cover!==null&&(!(cover instanceof File)||cover.size>maxCoverBytes))return failure('file-size',413);
+  const image=cover instanceof File&&cover.size?await cover.arrayBuffer():null;
+  const type=image&&detectGameCover(new Uint8Array(image));
+  if(image&&!type)return failure('cover-format');
+  const stagedCover=type?{type,version:crypto.randomUUID()}:null;
+  for(let attempt=0;attempt<4;attempt++){
+    const inventory=await bucket.get(inventoryKey);
+    const items=inventory?await inventory.json<StudioGame[]>():[];
+    const current=items.find(item=>item.id===gameId)??(gameId===builtinTickGame.id?builtinTickGame:undefined);
+    if(!current)return failure('game-not-found',404);
+    if((current.settingsRevision??0)!==input.revision||current.version!==input.version)return failure('version-conflict',409);
+    const next={
+      ...current,title:input.title,subject:input.subject,description:input.description,
+      published:input.published,settingsRevision:input.revision+1,cover:stagedCover??current.cover,
+      ...(tickLearnContentTiers()?{freeAccess:input.freeAccess,accessVersion:crypto.randomUUID()}:{}),
+    };
+    if(stagedCover&&image&&attempt===0&&!await bucket.put(coverKey(gameId,stagedCover.version),image,writeOnce))return failure('conflict',409);
+    // The inventory is the commit point. Readers keep using the old cover until the new entry is saved.
+    const result=await bucket.put(inventoryKey,JSON.stringify(items.some(item=>item.id===gameId)?items.map(item=>item.id===gameId?next:item):[...items,next]),{
       onlyIf:inventory?{etagMatches:inventory.etag}:{etagDoesNotMatch:'*'},
     });
     if(result)return reply({ok:true});
@@ -122,6 +173,10 @@ export async function studioApi(request:Request,bucket:R2Bucket) {
   if(action==='create'&&request.method==='POST'){
     const input=gameUploadRequest.safeParse(await readInput(request));
     return input.success?create(bucket,input.data):failure('invalid-package');
+  }
+  if(action==='edit'&&request.method==='POST'){
+    const id=studioGameId.safeParse(url.searchParams.get('game'));
+    return id.success?editGame(request,bucket,id.data):failure('game-not-found',404);
   }
   const game=uploadId.safeParse(url.searchParams.get('game')),version=uploadId.safeParse(url.searchParams.get('version'));
   if(!game.success||!version.success)return failure('draft-not-found',404);

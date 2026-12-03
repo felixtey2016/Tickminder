@@ -1,7 +1,7 @@
 import {tickMinderEntry,tickMinderEntryQuery} from '@/lib/ticklearn-routes';
 import {BookOpen,ChevronRight} from "lucide-react";
 import {requireTickGameCatalog} from "@/lib/tickgame-catalog-access";
-import {builtinTickGame,tickLearnGameFreeFlags} from '@/lib/ticklearn-game-access';
+import {tickLearnGameFreeFlags} from '@/lib/ticklearn-game-access';
 import {studioGames} from "@/lib/tickgame-studio-server";
 import {TickGameShell} from "@/components/tickgame-shell";
 import {GameCards,gamePageSize} from "@/components/tickgame-game-card";
@@ -11,10 +11,10 @@ export default async function TickGamePage({searchParams}: {searchParams: Promis
   const language=query.lang==="en" ? "en" : "zh";
   const minderEntry=tickMinderEntry(query.minderFrom);
   const access=await requireTickGameCatalog(language);
-  const all=await studioGames();
-  const free=access==='free'?await tickLearnGameFreeFlags([...all,builtinTickGame]):null;
+  const all=(await studioGames()).filter(game=>access==='admin'||game.published!==false);
+  const free=access==='free'?await tickLearnGameFreeFlags(all):null;
   const games=free?all.filter(game=>free.get(game.id)):all;
-  const showSejarah=!free||free.get(builtinTickGame.id)||games.some(game=>game.subject.toLowerCase()==='sejarah');
+  const showSejarah=games.some(game=>game.subject.toLowerCase()==='sejarah');
   const subjects=[...new Set(games.map(game=>game.subject))].filter(subject=>subject.toLowerCase()!=='sejarah');
   const active=subjects.find(subject=>subject===query.subject);
   const visible=active?games.filter(game=>game.subject===active):games;
@@ -33,7 +33,7 @@ export default async function TickGamePage({searchParams}: {searchParams: Promis
           href={'/?'+new URLSearchParams({lang:language,subject})+tickMinderEntryQuery(minderEntry)}>{subject}</a>)}
       </nav>}
       <h2>{active||(language==="zh" ? "游戏" : "Games")}</h2>
-      <GameCards minderEntry={minderEntry} games={visible.slice(0,limit)} includeSejarah={!active&&(!free||free.get(builtinTickGame.id)===true)} language={language}/>
+      <GameCards minderEntry={minderEntry} games={visible.slice(0,limit)} administrator={access==='admin'} language={language}/>
       {visible.length>limit&&<div><a className="tickgame-fullscreen-button"
         href={'/?'+new URLSearchParams({lang:language,limit:String(limit+24),...(active?{subject:active}:{})})+tickMinderEntryQuery(minderEntry)}>
         {language==='zh'?'加载更多':'Load more'}
