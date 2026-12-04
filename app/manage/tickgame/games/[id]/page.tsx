@@ -1,6 +1,7 @@
 import {tickMinderEntry} from '@/lib/ticklearn-routes';
 import {env} from 'cloudflare:workers';
 import {notFound} from 'next/navigation';
+import {gameOrigin} from '@/lib/tickgame-demo';
 import {requireTickGameCatalog} from '@/lib/tickgame-catalog-access';
 import {tickLearnGameIsFree} from '@/lib/ticklearn-game-access';
 import {studioDraft,studioGames,studioReady} from '@/lib/tickgame-studio-server';
@@ -33,7 +34,7 @@ export default async function UploadedGame({params,searchParams}:{
           {language==='zh'?'编辑':'Edit'}
         </a>
       </div>}
-      <TickGamePlayer language={language} title={game.subject} src={src}/>
+      <TickGamePlayer language={language} title={game.subject} src={src} gameId={version?undefined:id} messageOrigin={gameOrigin}/>
     </div>
   </TickGameShell>;
 }

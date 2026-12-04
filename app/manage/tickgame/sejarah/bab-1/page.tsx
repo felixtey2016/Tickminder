@@ -1,6 +1,7 @@
 import {tickMinderEntry} from '@/lib/ticklearn-routes';
 import {notFound} from 'next/navigation';
 import {builtinTickGame,tickLearnGameIsFree} from '@/lib/ticklearn-game-access';
+import {gameOrigin} from '@/lib/tickgame-demo';
 import {requireTickGameCatalog} from "@/lib/tickgame-catalog-access";
 import {TickGameShell} from "@/components/tickgame-shell";
 import {TickGamePlayer} from "@/components/tickgame-player";
@@ -17,6 +18,6 @@ export default async function BabOne({searchParams}: {searchParams: Promise<{lan
     <h1>{game.title}</h1>
     {game.description&&<p>{game.description}</p>}
     {access==='admin'&&<a className="tickgame-fullscreen-button" href={'/studio?'+new URLSearchParams({lang:language,game:game.id,edit:'1'})}>{language==='zh'?'编辑':'Edit'}</a>}
-    <TickGamePlayer title={game.subject} language={language}/>
+    <TickGamePlayer title={game.subject} language={language} gameId={game.id} messageOrigin={gameOrigin}/>
   </TickGameShell>;
 }

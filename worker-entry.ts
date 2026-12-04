@@ -94,7 +94,7 @@ export default {
     }
     response=await app.fetch(request,bindings,ctx);
     const privateLearningPage=screen==='access'||(origin===tickLearnStudyOrigin&&(screen==='study'||screen==='settings'||tikQuizRoute(pathname)))||
-      (origin===catalogOrigin&&tickLearnGamePath(pathname));
+      (origin===catalogOrigin&&(tickLearnGamePath(pathname)||pathname==='/stats'));
     if(privateLearningPage){
       const headers=new Headers(response.headers);
       headers.set('Cache-Control','private, no-store');

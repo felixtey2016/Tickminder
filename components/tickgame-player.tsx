@@ -1,13 +1,17 @@
 "use client";
 
 import {useEffect,useRef,useState} from 'react';
+import {useTickGameTracking} from '@/lib/use-tickgame-tracking';
 import {Maximize,Minimize} from 'lucide-react';
 
 type GameOrientation = ScreenOrientation & {lock?: (orientation: "landscape") => Promise<void>};
 
-export function TickGamePlayer({title,language,src='/play'}:{title:string;language:'zh'|'en';src?:string}) {
+export function TickGamePlayer({title,language,src='/play',gameId,messageOrigin}:{title:string;language:'zh'|'en';src?:string;gameId?:string;messageOrigin?:string}) {
   const [expanded,setExpanded]=useState(false);
   const player=useRef<HTMLDivElement>(null);
+  const frame=useRef<HTMLIFrameElement>(null);
+  const [loaded,setLoaded]=useState(false);
+  useTickGameTracking(gameId,frame,loaded,messageOrigin);
   const orientationLocked=useRef(false);
   const label=expanded ? (language==='zh'?'退出全屏':'Exit full screen') : (language==='zh'?'全屏':'Full screen');
 
@@ -66,7 +70,7 @@ export function TickGamePlayer({title,language,src='/play'}:{title:string;langua
             {expanded?<Minimize size={18} aria-hidden="true"/>:<Maximize size={18} aria-hidden="true"/>}{label}
           </button>
         </div>
-        <iframe title={title} src={src} sandbox="allow-scripts allow-same-origin allow-downloads" allowFullScreen referrerPolicy="no-referrer"/>
+        <iframe ref={frame} onLoad={()=>setLoaded(true)} title={title} src={src} sandbox="allow-scripts allow-same-origin allow-downloads" allowFullScreen referrerPolicy="no-referrer"/>
       </div>
     </div>
   </section>;

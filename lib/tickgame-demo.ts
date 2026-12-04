@@ -1,3 +1,4 @@
+import type {GameCatalogViewer} from './tickgame-stats';
 import {unexpiredPendingAccountSql} from './account-lifecycle';
 import {tickLearnContentTiers} from './ticklearn-tiers';
 import {builtinTickGame,tickLearnGameIsFree} from './ticklearn-game-access';
@@ -153,14 +154,21 @@ export async function openTickGameCatalog(language:'en'|'zh', account:Account, a
   return catalogOrigin+'/enter?'+params;
 }
 
-export async function tickGameCatalogAccess(value?: string) {
+export async function tickGameCatalogViewer(value?: string): Promise<GameCatalogViewer|null> {
   const database=env.DB;
   if(!database||!value||!catalogTokenPattern.test(value))return null;
-  const access=tickLearnContentTiers()?"CASE WHEN access='reader' AND EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=c.source_hash AND (a.role='pending' OR (a.role='learner' AND a.ticklearn_tier='free'))) THEN 'free' ELSE access END":"access";
-  const row=await database.prepare(`SELECT ${access} AS access FROM tickgame_catalog_sessions c WHERE token_hash=?
-    AND purpose='catalog' AND expires_at>? AND ${catalogSessionActive}`)
-    .bind(await hashToken(value),Math.floor(Date.now()/1000)).first<{access:'free'|'reader'|'admin'}>();
-  return row?.access??null;
+  const access=tickLearnContentTiers()
+    ?"CASE WHEN c.access='reader' AND (p.role='pending' OR (p.role='learner' AND p.ticklearn_tier='free')) THEN 'free' ELSE c.access END"
+    :"c.access";
+  return database.prepare(`SELECT ${access} AS access,p.id AS accountId,p.group_id AS groupId,c.source_hash AS sourceHash
+    FROM tickgame_catalog_sessions c JOIN sessions live ON live.token_hash=c.source_hash
+    JOIN accounts p ON p.id=live.account_id WHERE c.token_hash=?
+    AND c.purpose='catalog' AND c.expires_at>? AND ${catalogSessionActive}`)
+    .bind(await hashToken(value),Math.floor(Date.now()/1000)).first<GameCatalogViewer>();
+}
+
+export async function tickGameCatalogAccess(value?: string) {
+  return (await tickGameCatalogViewer(value))?.access??null;
 }
 
 export async function hasTickGameCatalogSession(value?:string) {
@@ -174,6 +182,17 @@ export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) 
     if(!bucket || request.headers.get('origin')!==catalogOrigin ||
        await tickGameCatalogAccess(catalogSession())!=='admin')return missing();
     return studioApi(request,bucket);
+  }
+  if(url.pathname==='/stats-events'){
+    if(request.method!=='POST'||request.headers.get('origin')!==catalogOrigin||!bucket)return missing();
+    const viewer=await tickGameCatalogViewer(catalogSession());
+    if(!viewer)return missing();
+    const {readTrackingEvent,recordGameStats,trackingReply}=await import('./tickgame-stats');
+    const event=await readTrackingEvent(request);
+    if(!event)return trackingReply(400);
+    const game=(await studioGames(bucket)).find(item=>item.id===event.gameId);
+    if(!game||game.published===false||viewer.access==='free'&&!await tickLearnGameIsFree(game))return missing();
+    return recordGameStats(viewer,event);
   }
   if (request.method!=='GET' && request.method!=='HEAD') return missing();
   const language = url.searchParams.get('lang')==='en'?'en':'zh';
@@ -235,9 +254,9 @@ export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) 
       'Cache-Control':'private, max-age=300','Content-Type':source.cover.type,'Content-Length':String(object.size)}});
   }
   const section = url.pathname.replace(/\/$/,'');
-  if (section === '' || section === '/sejarah' || section === '/sejarah/bab-1' || section==='/studio' || /^\/games\/[a-f0-9-]{36}$/.test(section)) {
+  if (section === '' || section === '/sejarah' || section === '/sejarah/bab-1' || section==='/studio' || section==='/stats' || /^\/games\/[a-f0-9-]{36}$/.test(section)) {
     const access=await tickGameCatalogAccess(catalogSession());
-    if(section==='/studio'||url.searchParams.has('version')) {
+    if(section==='/studio'||section==='/stats'||url.searchParams.has('version')) {
       if(access!=='admin')return missing();
     } else if((!access || url.searchParams.get('learn')==='1' && (access==='admin'||request.headers.get('cookie')?.includes(catalogMinderCookie+'='))) && tickLearnGamePath(url.pathname)) {
       return new Response(null,{status:303,headers:{...privateHeaders,Location:next.href}});

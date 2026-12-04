@@ -221,6 +221,77 @@ assert.equal(await watch.currentWatchSession(playRequest),null,"switching accoun
 assert(sqlite.prepare("SELECT 1 FROM sessions WHERE token_hash=?").get(await hashToken(anotherDevice.token)),"other devices keep their sessions");
 assert.equal(await game.tickGameCatalogAccess(gameCookie.split('=')[1]),null,'game catalogue session is revoked with the main session');
 console.log('PASS TickLearn local signup and signed Google registration, required mobile numbers, video cap, and scoped/revoked Game handoff');
+
+const stats=await load('lib/tickgame-stats.ts');
+async function statSession(id,access='reader') {
+  await login(id);
+  const url=await game.openTickGameCatalog('en',(await currentIdentity()).account,access);
+  const response=await game.tickGameCatalogRoute(new Request(url),env.TICKGAME_ASSETS);
+  assert.equal(response.status,303);
+  const cookie=response.headers.getSetCookie()[0].split(';')[0];
+  return {cookie,viewer:await game.tickGameCatalogViewer(cookie.split('=')[1])};
+}
+env.TICKGAME_ASSETS={get:async()=>null};
+env.TICKLEARN_CONTENT_TIERS='1';
+const statFree=await statSession(free.id);
+const statStudent=await statSession('alpha');
+const statOther=await statSession('foreign');
+const statAdmin=await statSession('owner','admin');
+add('stats-foreign-chief','admin',{group:'foreign-group'});
+sqlite.prepare("UPDATE tuition_groups SET chief_admin_id=? WHERE id='foreign-group'").run('stats-foreign-chief');
+const statForeignAdmin=await statSession('stats-foreign-chief','admin');
+env.ADMIN_PERMISSIONS_MODE='enforced';
+const statsRequest=(path,cookie,body,origin=game.catalogOrigin)=>game.tickGameCatalogRoute(new Request(game.catalogOrigin+path,{
+  method:body?'POST':'GET',headers:{...(cookie?{cookie}:{}),...(body?{origin,'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,
+}),env.TICKGAME_ASSETS);
+const startEvent={gameId:'sejarah-bab-1',runId:crypto.randomUUID(),event:'start',startedAt:Date.now(),sequence:0,activeSeconds:0};
+assert.equal((await statsRequest('/stats',statFree.cookie)).status,404);
+assert.equal((await statsRequest('/stats',statStudent.cookie)).status,404);
+assert.equal(await stats.readGameStats(statFree.viewer,{}),null);
+assert.equal(await stats.readGameStats({...statStudent.viewer,access:'admin'},{}),null,'administrator role is checked against accounts');
+assert.equal((await statsRequest('/stats-events',null,startEvent)).status,404);
+assert.equal((await statsRequest('/stats-events',statFree.cookie,startEvent,'https://example.invalid')).status,404);
+assert.equal((await statsRequest('/stats-events',statFree.cookie,{...startEvent,accountId:'alpha'})).status,400);
+sqlite.prepare("INSERT INTO ticklearn_game_access VALUES('sejarah-bab-1','legacy',0)").run();
+assert.equal((await statsRequest('/stats-events',statFree.cookie,startEvent)).status,404);
+sqlite.prepare("DELETE FROM ticklearn_game_access WHERE game_id='sejarah-bab-1' AND version='legacy'").run();
+assert.equal((await statsRequest('/stats-events',statFree.cookie,startEvent)).status,204);
+assert.equal((await statsRequest('/stats-events',statFree.cookie,startEvent)).status,204);
+const initial=sqlite.prepare('SELECT play_count,total_seconds FROM tickgame_play_stats WHERE account_id=?').get(free.id);
+assert.equal(initial.play_count,1,'a retry must not increment play count');
+assert.equal(initial.total_seconds,0);
+const sendFree=(event,now)=>stats.recordGameStats(statFree.viewer,{...startEvent,...event},now);
+const begun=sqlite.prepare('SELECT run_received_at FROM tickgame_play_stats WHERE account_id=?').get(free.id).run_received_at;
+await sendFree({event:'heartbeat',sequence:1,activeSeconds:64},begun+75000);
+await sendFree({event:'heartbeat',sequence:1,activeSeconds:64},begun+75002);
+await sendFree({event:'progress',sequence:2,activeSeconds:75,progress:{type:'tickgame:progress',progressPercent:75,currentStage:'Chapter 3',score:240}},begun+90000);
+await sendFree({event:'complete',sequence:3,activeSeconds:77,progress:{type:'tickgame:progress',score:180,status:'completed'}},begun+92000);
+const entryStats=(await stats.readGameStats(statAdmin.viewer,{game:'sejarah-bab-1',q:free.name})).items.find(row=>row.accountId===free.id);
+assert.equal(entryStats.totalSeconds,77);
+assert.equal(entryStats.progressPercent,100);
+assert.equal(entryStats.currentStage,'Chapter 3');
+assert.equal(entryStats.bestScore,240);
+assert.equal(entryStats.lastScore,180);
+assert.equal(entryStats.status,'completed');
+
+assert.equal((await statsRequest('/stats-events',statOther.cookie,{...startEvent,runId:crypto.randomUUID(),startedAt:Date.now()})).status,204);
+assert.equal((await stats.readGameStats(statForeignAdmin.viewer,{})).items[0].accountId,'foreign');
+assert.equal((await stats.readGameStats(statAdmin.viewer,{})).items.some(row=>row.accountId==='foreign'),false,'admins cannot read another centre');
+for(let i=0;i<27;i++)await stats.recordGameStats(statStudent.viewer,{...startEvent,gameId:crypto.randomUUID(),runId:crypto.randomUUID()},begun+i);
+const firstStats=await stats.readGameStats(statAdmin.viewer,{q:'alpha'});
+const secondStats=await stats.readGameStats(statAdmin.viewer,{q:'alpha',page:'2'});
+assert.equal(firstStats.items.length,25);
+assert.equal(firstStats.hasMore,true);
+assert.equal(secondStats.items.length,2);
+assert.equal(secondStats.hasMore,false);
+assert(firstStats.items.every(row=>row.accountId==='alpha'));
+assert((await statsRequest('/stats',statAdmin.cookie)) instanceof URL);
+delete env.ADMIN_PERMISSIONS_MODE;
+delete env.TICKLEARN_CONTENT_TIERS;
+env.TICKGAME_ASSETS={};
+token='';
+console.log('PASS TickGame stats: session scope, idempotency, elapsed time, score/progress, locked-game guard, centre isolation and pagination.');
+
 async function get(api){const r=await api.GET();return{status:r.status,data:await r.json(),headers:r.headers};}
 async function set(api,body,options){const r=await api.POST(request(body,options));return{status:r.status,data:await r.json()};}
 expect(await get(devices),401,'anonymous devices');expect(await get(prefs),401,'anonymous preferences');

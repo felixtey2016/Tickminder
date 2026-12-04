@@ -573,3 +573,20 @@ export const parentNotificationRuntime=sqliteTable('parent_notification_runtime'
 export const invoiceMonthlyExtraDecisions=sqliteTable('invoice_monthly_extra_decisions',{
  id:text('id').primaryKey(),groupId:text('group_id').notNull(),invoiceId:text('invoice_id').notNull(),studentId:text('student_id').notNull(),subjectKey:text('subject_key').notNull(),rateVersionId:text('rate_version_id').notNull(),includedSessions:integer('included_sessions').notNull(),scheduledSessions:integer('scheduled_sessions').notNull(),previousExcessCount:integer('previous_excess_count').notNull(),confirmedExcessCount:integer('confirmed_excess_count').notNull(),amountCents:integer('amount_cents').notNull(),basisHash:text('basis_hash').notNull(),sourceJson:text('source_json').notNull(),operationId:text('operation_id').notNull(),eventId:text('event_id'),reason:text('reason').notNull(),actorId:text('actor_id').notNull(),createdAt:text('created_at').notNull(),
 },t=>[uniqueIndex('invoice_monthly_extra_group_id_unique').on(t.groupId,t.id),uniqueIndex('invoice_monthly_extra_operation_unique').on(t.groupId,t.operationId),uniqueIndex('invoice_monthly_extra_event_unique').on(t.groupId,t.eventId),uniqueIndex('invoice_monthly_extra_count_unique').on(t.groupId,t.invoiceId,t.subjectKey,t.previousExcessCount),index('invoice_monthly_extra_invoice').on(t.groupId,t.invoiceId,t.subjectKey,t.confirmedExcessCount),foreignKey({columns:[t.groupId],foreignColumns:[tuitionGroups.id]}),foreignKey({columns:[t.groupId,t.invoiceId],foreignColumns:[invoices.groupId,invoices.id]}),foreignKey({columns:[t.groupId,t.studentId],foreignColumns:[billingStudents.groupId,billingStudents.id]}),foreignKey({columns:[t.groupId,t.operationId],foreignColumns:[invoiceFinanceOperations.groupId,invoiceFinanceOperations.operationId]}),foreignKey({columns:[t.groupId,t.eventId],foreignColumns:[invoiceFinanceEvents.groupId,invoiceFinanceEvents.id]})]);
+
+export const tickGamePlayStats=sqliteTable('tickgame_play_stats',{
+  accountId:text('account_id').notNull().references(()=>accounts.id,{onDelete:'cascade'}),gameId:text('game_id').notNull(),
+  scopeId:text('scope_id').notNull(),playCount:integer('play_count').notNull().default(0),totalSeconds:integer('total_seconds').notNull().default(0),
+  lastPlayedAt:integer('last_played_at').notNull(),progressPercent:integer('progress_percent'),currentStage:text('current_stage'),
+  bestScore:integer('best_score'),lastScore:integer('last_score'),status:text('status',{enum:['started','in_progress','completed']}).notNull(),
+  detailsJson:text('details_json'),runId:text('run_id').notNull(),runStartedAt:integer('run_started_at').notNull(),
+  runReceivedAt:integer('run_received_at').notNull(),runSeconds:integer('run_seconds').notNull().default(0),
+  lastSequence:integer('last_sequence').notNull().default(0),
+},t=>[
+  primaryKey({columns:[t.accountId,t.gameId]}),
+  index('tickgame_stats_scope_recent').on(t.scopeId,sql`${t.lastPlayedAt} DESC`,t.accountId,t.gameId),
+  index('tickgame_stats_game_recent').on(t.scopeId,t.gameId,sql`${t.lastPlayedAt} DESC`,t.accountId),
+  check('tickgame_stats_percent',sql`${t.progressPercent} BETWEEN 0 AND 100`),
+  check('tickgame_stats_status',sql`${t.status} IN ('started','in_progress','completed')`),
+  check('tickgame_stats_details',sql`length(${t.detailsJson})<=2048`),
+]);

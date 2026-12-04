@@ -1,6 +1,7 @@
 import {tickMinderEntry,tickMinderEntryQuery} from '@/lib/ticklearn-routes';
 import {BookOpen,ChevronRight} from "lucide-react";
-import {requireTickGameCatalog} from "@/lib/tickgame-catalog-access";
+import {canReadGameStats} from '@/lib/tickgame-stats';
+import {currentTickGameCatalogViewer,requireTickGameCatalog} from "@/lib/tickgame-catalog-access";
 import {tickLearnGameFreeFlags} from '@/lib/ticklearn-game-access';
 import {studioGames} from "@/lib/tickgame-studio-server";
 import {TickGameShell} from "@/components/tickgame-shell";
@@ -18,6 +19,7 @@ export default async function TickGamePage({searchParams}: {searchParams: Promis
   const visible=active?games.filter(game=>game.subject===active):games;
   const limit=gamePageSize(query.limit);
   const cards=visible.slice(0,limit);
+  const showStats=access==='admin'&&await canReadGameStats(await currentTickGameCatalogViewer());
   const freeFlags=access==='free'?await tickLearnGameFreeFlags(cards):null;
   return <TickGameShell language={language} learning={access!=='admin'} minderEntry={minderEntry}>
     <div className="tickgame-demo">
@@ -38,9 +40,10 @@ export default async function TickGamePage({searchParams}: {searchParams: Promis
         href={'/?'+new URLSearchParams({lang:language,limit:String(limit+24),...(active?{subject:active}:{})})+tickMinderEntryQuery(minderEntry)}>
         {language==='zh'?'加载更多':'Load more'}
       </a></div>}
-      {access==='admin'&&<div><a className="tickgame-fullscreen-button" href={'/studio?lang='+language}>
-        {language==='zh'?'新增游戏':'Add a game'}
-      </a></div>}
+      {access==='admin'&&<div className="tickgame-subject-links">
+        <a className="tickgame-fullscreen-button" href={'/studio?lang='+language}>{language==='zh'?'新增游戏':'Add a game'}</a>
+        {showStats&&<a className="tickgame-fullscreen-button" href={'/stats?lang='+language}>{language==='zh'?'玩家统计':'Player stats'}</a>}
+      </div>}
     </div>
   </TickGameShell>;
 }
