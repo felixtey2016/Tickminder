@@ -24,6 +24,15 @@
 .auth-login-shell .auth-divider::before,.auth-login-shell .auth-divider::after {background:var(--ui-border);}
 .auth-login-shell .google-signin {width:100%;min-width:0;max-width:100%;margin-top:0;}
 .auth-login-shell .google-signin iframe {max-width:100%;}
+.auth-ticklearn {
+  display:grid;
+  gap:6px;
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid var(--ui-border);
+}
+.auth-ticklearn a {min-height:44px;width:100%;}
+.auth-ticklearn p {margin:0;text-align:center;font-size:13px;line-height:1.5;}
 .auth-login-shell .auth-foot {margin-top:22px;color:var(--ui-muted);font-size:13px;line-height:1.6;}
 .auth-login-shell .auth-card .auth-legal-note {margin:14px 0 0;color:var(--ui-muted);font-size:12px;line-height:1.5;}
 .auth-login-shell .auth-legal {margin-top:4px;gap:8px;}
