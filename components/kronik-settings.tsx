@@ -2,13 +2,14 @@
 
 import {useEffect,useState,type FormEvent} from 'react';
 import {Button} from '@/components/ui/button';
-import {kronikTiers,rarityNames,tickCardAdminApi,type KronikTier,type KronikTierRules} from '@/lib/kronik-rewards-rules';
+import {formatKronikReset,kronikDrawPeriod,kronikTiers,maxKronikResetDays,rarityNames,tickCardAdminApi,type KronikTier,type KronikTierRules} from '@/lib/kronik-rewards-rules';
 
 type Settings = {
   quizzes:{id:string;title:string}[];
   quizIds:string[];
   enabled:boolean;
   packLimitEnabled:boolean;
+  drawResetDays:number;
   tiers:Record<KronikTier,KronikTierRules>;
   minScore:number;
   rewardLimit:number;
@@ -27,9 +28,13 @@ export function KronikSettings({language}:{language:'zh'|'en'}) {
   const [filter,setFilter]=useState('');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
+  const [customCycle,setCustomCycle]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
-    void loadSettings({signal:controller.signal}).then(setConfig).catch(()=>{
+    void loadSettings({signal:controller.signal}).then(value=>{
+      setConfig(value);
+      setCustomCycle(value.drawResetDays!==1&&value.drawResetDays!==7);
+    }).catch(()=>{
       if(!controller.signal.aborted)setMessage('error');
     });
     return ()=>controller.abort();
@@ -52,13 +57,32 @@ export function KronikSettings({language}:{language:'zh'|'en'}) {
     setConfig(current=>current&&{...current,tiers:{...current.tiers,[tier]:{...current.tiers[tier],...change}}});
   }
   const oddsReady=config&&kronikTiers.every(tier=>config.tiers[tier].weights.reduce((sum,weight)=>sum+weight,0)===10000);
+  const days=config?.drawResetDays??7;
+  const validDays=Number.isInteger(days)&&days>=(customCycle?2:1)&&days<=maxKronikResetDays;
+  const nextReset=validDays?formatKronikReset(kronikDrawPeriod(Date.now(),days).resetAt,language):'';
   return <form onSubmit={save} className="tickgame-kronik-settings">
     {config&&<fieldset disabled={busy}>
       <legend>{zh?'抽卡活动':'Card draw campaign'}</legend>
       <label><input type="checkbox" checked={config.packLimitEnabled} onChange={e=>setConfig({...config,packLimitEnabled:e.target.checked})}/>
-        {zh?'限制原游戏每周开包次数':'Limit weekly pack openings in the original game'}
+        {zh?'限制原游戏开包次数':'Limit pack openings in the original game'}
       </label>
-      <p>{zh?'启用时，原游戏每开一包计一次，与任务抽卡共用账号的周上限。':'When enabled, one game pack counts as one draw and shares the weekly allowance with Quiz rewards.'}</p>
+      <p>{zh?'启用时，原游戏每开一包计一次，与任务抽卡共用本周期的账号额度。':'When enabled, each game pack counts toward the same allowance as Quiz reward draws.'}</p>
+      <label>{zh?'抽卡次数刷新周期':'Draw allowance reset'}
+        <select value={customCycle?'custom':String(days)} onChange={e=>{
+          const custom=e.target.value==='custom';
+          setCustomCycle(custom);
+          setConfig({...config,drawResetDays:custom?3:Number(e.target.value)});
+        }}>
+          <option value="1">{zh?'每日':'Daily'}</option>
+          <option value="7">{zh?'每周（周一）':'Weekly (Monday)'}</option>
+          <option value="custom">{zh?'每隔指定天数':'Every N days'}</option>
+        </select>
+      </label>
+      {customCycle&&<label>{zh?'每隔几天刷新':'Days between resets'}
+        <input type="number" required min={2} max={maxKronikResetDays}
+          value={Number.isNaN(days)?'':days} onChange={e=>setConfig({...config,drawResetDays:e.target.valueAsNumber})}/>
+      </label>}
+      {nextReset&&<p>{zh?`按此设置，下次刷新为 ${nextReset}（马来西亚时间）。`:`Next reset with this setting is ${nextReset} (Malaysia time).`}</p>}
       <label><input type="checkbox" checked={config.enabled} onChange={e=>setConfig({...config,enabled:e.target.checked})}/>
         {zh?'启用 Quiz 领券与任务抽卡':'Enable Quiz tickets and activity draws'}
       </label>
@@ -81,7 +105,7 @@ export function KronikSettings({language}:{language:'zh'|'en'}) {
         return <fieldset className="tickcard-tier-rule" key={tier}>
           <legend>{name}</legend>
           {tier==='premium'&&<p>{zh?'包括本中心补习学生和 TickLearn 高级账号。':'Includes enrolled tuition students and TickLearn premium accounts.'}</p>}
-          <label>{zh?'每人每周抽卡上限':'Weekly draws per account'}
+          <label>{zh?'每人每周期抽卡上限':'Draw limit per account per cycle'}
             <input type="number" required min={1} max={100} value={Number.isNaN(rule.drawLimit)?'':rule.drawLimit}
               onChange={e=>setTier(tier,{drawLimit:e.target.valueAsNumber})}/>
           </label>
@@ -95,8 +119,8 @@ export function KronikSettings({language}:{language:'zh'|'en'}) {
           <p>{zh?'本组概率合计必须为 100%。':'Odds for this group must total 100%.'}</p>
         </fieldset>;
       })}
-      <p>{zh?'周次数和奖励名额在周一 00:00（马来西亚时间）重置。':'Draw and reward limits reset Monday at 00:00 (Malaysia time).'}</p>
-      <Button disabled={!oddsReady||config.quizIds.length>30||config.enabled&&!config.quizIds.length}>{zh?'保存设置':'Save settings'}</Button>
+      <p>{zh?'虚拟补习奖励名额每周一 00:00（马来西亚时间）刷新。':'Simulated tuition reward slots reset Monday at 00:00 (Malaysia time).'}</p>
+      <Button disabled={!oddsReady||!validDays||config.quizIds.length>30||config.enabled&&!config.quizIds.length}>{zh?'保存设置':'Save settings'}</Button>
     </fieldset>}
     {message&&<p role="status">{message==='saved'?(zh?'设置已保存。':'Settings saved.'):(zh?'暂时无法保存或读取设置，请刷新后重试。':'Could not load or save settings. Refresh to retry.')}</p>}
   </form>;

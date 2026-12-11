@@ -19,9 +19,9 @@
   let language='zh';
   const authorizations=new Map();
   const messages={
-    zh:{limit:'本周开包次数已用完。',error:'暂时无法核对开包次数，请重试。'},
-    en:{limit:'You have used all your pack openings for this week.',error:'Could not check your pack allowance. Try again.'},
-    ms:{limit:'Had membuka pek minggu ini telah habis.',error:'Had pek tidak dapat disemak. Cuba lagi.'},
+    zh:{limit:'开包次数已用完，请等额度刷新。',error:'暂时无法核对开包次数，请重试。'},
+    en:{limit:'No pack openings left. Try again after the allowance resets.',error:'Could not check your pack allowance. Try again.'},
+    ms:{limit:'Baki membuka pek telah habis. Cuba lagi selepas had ditetapkan semula.',error:'Had pek tidak dapat disemak. Cuba lagi.'},
   };
   window.tickCardAuthorizePack=(form,packId)=>new Promise(resolve=>{
     const timer=setTimeout(()=>{

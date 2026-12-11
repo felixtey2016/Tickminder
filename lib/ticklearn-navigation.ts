@@ -1,5 +1,5 @@
 import {tickMinderEntryQuery,tickLearnAccountOrigin,tickMinderApexOrigin,tickLearnContinue,tickLearnStudyOrigin,tickLearnGameOrigin,tickLearnPlayOrigin,tickLearnProductLanguage,type TickLearnLanguage,type TickMinderEntry} from './ticklearn-routes';
-import {isTickCardPath,tickCardPlayPath} from './kronik-rewards-rules';
+import {isTickCardPath,tickCardName,tickCardPlayPath} from './kronik-rewards-rules';
 
 export const tickLearnNavStyles = '/branding/ticklearn-navigation.css?v=tickcard';
 export const tickLearnSessionScript = '/branding/ticklearn-session.js';
@@ -8,7 +8,7 @@ export const tickLearnProducts = [
   {key:'quiz',name:'TickQuiz',path:tickLearnStudyOrigin+'/quizzes',logo:'/tickquiz-logo.webp'},
   {key:'play',name:'TickPlay',path:tickLearnPlayOrigin+'/',logo:'/branding/tickplay-logo.webp'},
   {key:'game',name:'TickGame',path:tickLearnGameOrigin+'/',logo:'/branding/tickgame-logo.webp'},
-  {key:'card',name:'TickCard',path:tickLearnStudyOrigin+tickCardPlayPath,logo:'/branding/tickcard-icon.png'},
+  {key:'card',name:tickCardName,path:tickLearnStudyOrigin+tickCardPlayPath,logo:'/branding/tickcard-icon.png'},
 ] as const;
 
 export const tickLearnHomeLogo = '/branding/ticklearn-logo.png';

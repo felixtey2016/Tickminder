@@ -24,7 +24,7 @@ const {tickLearnNavItems}= (await load('lib/ticklearn-navigation.ts')).module;
 const {catalogOrigin,gameOrigin,launchTickGameBundle,tickGameAsset,tickGameCatalogRoute}= (await load('lib/tickgame-demo.ts')).module;
 
 const entry=tickLearnNavItems('zh').find(item=>item.key==='card');
-assert.equal(entry.name,'TickCard');
+assert.equal(entry.name,'TickCard (Beta)');
 assert.equal(entry.href,tickLearnStudyOrigin+'/tickcard/play?lang=zh');
 const auth=new URL(tickLearnAuthLink(entry.href,'zh'));
 assert.equal(auth.searchParams.get('next'),entry.href);

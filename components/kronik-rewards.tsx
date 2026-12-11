@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { rarityNames, tickCardApiPath, tickCardPath, type KronikDraw } from '@/lib/kronik-rewards-rules';
+import { formatKronikReset, rarityNames, tickCardApiPath, tickCardPath, type KronikDraw } from '@/lib/kronik-rewards-rules';
 import { tickLearnStudyOrigin, tickMinderEntry, tickMinderEntryQuery } from '@/lib/ticklearn-routes';
 
 type Language = 'zh'|'en';
@@ -71,6 +71,18 @@ export function KronikRewards({language}:{language:Language}) {
     return ()=>controller.abort();
   },[]);
 
+  const nextReset=player?.resetAt;
+  useEffect(()=>{
+    if(!nextReset)return;
+    const controller=new AbortController();
+    const delay=Date.parse(nextReset)-Date.now();
+    if(delay<0||delay>=2_147_483_647)return;
+    const timer=setTimeout(()=>{
+      void load<Player|null>(tickCardApiPath,{signal:controller.signal}).then(setPlayer).catch(()=>{});
+    },delay+100);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[nextReset]);
+
   async function draw() {
     if (busy) return;
     setBusy(true);
@@ -93,8 +105,8 @@ export function KronikRewards({language}:{language:Language}) {
     <h2>{zh?'任务抽卡':'Quiz rewards'}</h2>
     <p>{zh?'完成指定测验可领券。活动奖励为虚拟奖励。':'Complete selected quizzes to earn tickets. Activity rewards are simulated.'}</p>
     {player?.canDraw&&<>
-      {player.enabled?<p>{zh?`抽卡券 ${player.tickets} 张 · 本周还可抽 ${player.drawsRemaining} 次`:
-        `${player.tickets} tickets · ${player.drawsRemaining} draws left this week`}</p>:
+      {player.enabled?<p>{zh?`抽卡券 ${player.tickets} 张 · 剩余 ${player.drawsRemaining} 次 · ${formatKronikReset(player.resetAt,language)} 刷新`:
+        `${player.tickets} tickets · ${player.drawsRemaining} draws left · resets ${formatKronikReset(player.resetAt,language)}`}</p>:
         <p>{zh?'活动暂未开放。':'The activity is closed.'}</p>}
       {player.enabled&&<p>{zh?`本周虚拟补习奖励剩余 ${player.rewardsRemaining} 份`:`${player.rewardsRemaining} simulated tuition rewards left this week`}</p>}
       <Button type="button" disabled={busy||!player.canDraw||!player.enabled||!player.tickets||!player.drawsRemaining} onClick={()=>void draw()}>

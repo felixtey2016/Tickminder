@@ -2,7 +2,7 @@
 
 import {ArrowLeft} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
-import {tickCardApiPath} from '@/lib/kronik-rewards-rules';
+import {formatKronikReset,tickCardApiPath} from '@/lib/kronik-rewards-rules';
 import {
   maxTickCardSaveBytes,tickCardProgressApi,tickCardSaveHeader,
   type TickCardProgress,type TickCardProgressRow,
@@ -30,6 +30,7 @@ export function TickCardSyncedPlayer({language,exitHref,gameOrigin,scope,account
   const [status,setStatus]=useState<Status>('load');
   const [quota,setQuota]=useState<TickCardPackQuota|null>(null);
   const words=copy[language];
+  const reset=quota?.enabled?formatKronikReset(quota.resetAt,language):null;
 
   useEffect(()=>{
     const headers={[tickCardSaveHeader]:scope};
@@ -239,7 +240,7 @@ export function TickCardSyncedPlayer({language,exitHref,gameOrigin,scope,account
       <a href={exitHref} className="tickcard-exit"><ArrowLeft size={18} aria-hidden="true"/>{words.exit}</a>
       <div className="tickcard-save-indicator">
         {quota?.enabled&&<span>{
-          {zh:`本周剩余 ${quota.remaining} 次`,en:`${quota.remaining} draws left this week`,ms:`Baki ${quota.remaining} cabutan minggu ini`}[language]
+          {zh:`剩余 ${quota.remaining} 次 · ${reset} 刷新`,en:`${quota.remaining} draws left · resets ${reset}`,ms:`Baki ${quota.remaining} cabutan · tetapan semula ${reset}`}[language]
         }</span>}
         <span role="status">{words[status]}</span>
         {['offline','error','conflict','session'].includes(status)&&

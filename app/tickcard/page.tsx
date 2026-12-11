@@ -2,13 +2,13 @@ import type {Metadata} from 'next';
 import {KronikRewards} from '@/components/kronik-rewards';
 import {TickLearnBack,TickLearnNavigation} from '@/components/ticklearn-navigation';
 import {TickLearnPreferences} from '@/components/ticklearn-preferences';
-import {tickCardPath,tickCardPlayPath} from '@/lib/kronik-rewards-rules';
+import {tickCardName,tickCardPath,tickCardPlayPath} from '@/lib/kronik-rewards-rules';
 import {tickLearnProductLanguage} from '@/lib/ticklearn-routes';
 import {openTickCardPage,type TickCardQuery} from './entry';
 import '@/components/legal-document.css';
 import '@/components/tickgame-demo.css';
 
-export const metadata: Metadata={title:'TickCard · TickLearn',robots:{index:false,follow:false}};
+export const metadata: Metadata={title:tickCardName+' · TickLearn',robots:{index:false,follow:false}};
 export const dynamic='force-dynamic';
 
 export default async function Page({searchParams}:{searchParams:Promise<TickCardQuery>}) {
@@ -18,7 +18,7 @@ export default async function Page({searchParams}:{searchParams:Promise<TickCard
     <header className="legal-topbar">
       <a className="legal-brand tickgame-brand" href={tickCardPath+suffix}>
         <img src="/branding/tickcard-icon.png" width={44} height={44} alt=""/>
-        <strong>TickCard</strong>
+        <strong>{tickCardName}</strong>
       </a>
       <div className="legal-topbar-tools">
         <TickLearnPreferences language={language} languages={['zh','en','ms']}/>

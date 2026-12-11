@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {createFixtureLoader} from './fixture-loader.mjs';
-import {kronikGameId,kronikVersion,rarityNames} from '../lib/kronik-rewards-rules.ts';
+import {kronikDrawPeriod,kronikGameId,kronikVersion,kronikWeekStart,rarityNames} from '../lib/kronik-rewards-rules.ts';
 
 const sqlite=new DatabaseSync(':memory:');
 sqlite.exec(`
@@ -31,6 +31,7 @@ migrate('0078_kronik_card_rewards.sql');
 sqlite.prepare(`INSERT INTO kronik_campaigns(game_id,group_id,opens_at,updated_at,player_weekly_limit) VALUES(?,'next-genn-edu','2020','2020',6)`).run(kronikGameId);
 migrate('0079_kronik_tier_rules.sql');
 migrate('0081_tickcard_pack_limits.sql');
+migrate('0082_tickcard_draw_reset.sql');
 let beforeDraw;
 const prepare=(sql,args=[])=>{
   const all=()=>({results:sqlite.prepare(sql).all(...args)});
@@ -59,6 +60,7 @@ const admin=actor('admin');
 const original=await (await readKronikAdmin(admin)).json();
 assert.deepEqual(original.tiers.free,original.tiers.premium,'existing rule also initializes the new tier');
 assert.equal(original.tiers.free.drawLimit,6);
+assert.equal(original.drawResetDays,7);
 const settings={...original,quizIds:['quiz-test-eligible-one'],enabled:true,rewardLimit:1,tiers:{
   free:{drawLimit:1,weights:[10000,0,0,0,0,0]},premium:{drawLimit:3,weights:[0,0,0,0,0,10000]},
 }};
@@ -106,4 +108,19 @@ assert.equal((await open('tuition',4,'a-b-c-3')).status,403,'a signed-out sessio
 assert.equal((await saveSettings({packLimitEnabled:false})).status,200);
 assert.equal((await open('former',4,'a-b-c-4')).quota.enabled,false);
 assert.equal(sqlite.prepare("SELECT week_start FROM tickcard_pack_opens WHERE pack_id='a-b-c-4'").get().week_start,null);
+const now=Date.now();
+const day=kronikDrawPeriod(now,1), custom=kronikDrawPeriod(now,3);
+assert.equal(kronikDrawPeriod(now,7).startAt,kronikWeekStart(now));
+assert.match(day.resetAt,/T16:00:00\.000Z$/,'daily quota resets at Malaysian midnight');
+assert.equal(Date.parse(custom.resetAt)-Date.parse(custom.startAt),3*86_400_000);
+assert.equal((await saveSettings({drawResetDays:31})).status,400);
+assert.equal((await saveSettings({packLimitEnabled:true,drawResetDays:1})).status,200);
+assert.equal((await open('former',4,'a-b-c-5')).status,429,'changing the interval still counts openings inside it');
+const afterDailyReset=await reserveTickCardPack(bindAccountSession({id:'former'},'former-session'),
+  {form:4,packId:'a-b-c-6'},Date.parse(day.resetAt));
+assert.equal(afterDailyReset.status,200);
+assert.equal(afterDailyReset.quota.remaining,0);
+assert.equal((await saveSettings({packLimitEnabled:true,drawResetDays:3})).status,200);
+assert.equal((await read('former')).resetAt,custom.resetAt);
+assert.equal((await read('subscriber')).rewardsRemaining,0,'changing draw cycle keeps the weekly prize cap');
 console.log('PASS free and paid odds, original pack limits, shared per-account usage and prize cap, retries, live tier changes, and admin access.');

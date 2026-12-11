@@ -2,13 +2,13 @@ import type {Metadata} from 'next';
 import {TickCardSyncedPlayer} from '@/components/tickcard-synced-player';
 import {TickLearnSessionHistory} from '@/components/ticklearn-navigation';
 import {hashToken} from '@/lib/auth';
-import {tickCardPath,tickCardPlayPath} from '@/lib/kronik-rewards-rules';
+import {tickCardName,tickCardPath,tickCardPlayPath} from '@/lib/kronik-rewards-rules';
 import {gameOrigin} from '@/lib/tickgame-demo';
 import {tickCardProgressScope} from '@/lib/tickcard-progress-server';
 import {openTickCardPage,type TickCardQuery} from '../entry';
 import './tickcard-play.css';
 
-export const metadata: Metadata={title:'Kronik Merdeka · TickCard',robots:{index:false,follow:false}};
+export const metadata: Metadata={title:'Kronik Merdeka · '+tickCardName,robots:{index:false,follow:false}};
 export const dynamic='force-dynamic';
 
 export default async function Page({searchParams}:{searchParams:Promise<TickCardQuery>}) {

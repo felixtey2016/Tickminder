@@ -1,6 +1,7 @@
 export const kronikGameId = 'f0f2619a-4aee-4af7-9e6e-e6eaa4500981';
 export const kronikVersion = '44099e09-31a8-474f-aa76-c7e17fafe4b3';
 export const tickCardPath = '/tickcard';
+export const tickCardName = 'TickCard (Beta)';
 export const tickCardPlayPath = tickCardPath+'/play';
 export const tickCardAdminPath = '/manage/tickcard';
 export const tickCardAdminApi = '/api/tickcard/admin';
@@ -37,4 +38,20 @@ export function kronikRandomInt(max: number) {
 
 export function kronikWeekEnd(week: string) {
   return new Date(Date.parse(week) + 7 * dayMs).toISOString();
+}
+
+export const maxKronikResetDays = 30;
+
+export function kronikDrawPeriod(now: number, days: number) {
+  const duration = days * dayMs;
+  // A fixed Monday at midnight in Malaysia keeps boundaries stable when settings change.
+  const anchor = Date.UTC(1970,0,5) - malaysiaOffset;
+  const start = anchor + Math.floor((now - anchor) / duration) * duration;
+  return {startAt:new Date(start).toISOString(),resetAt:new Date(start+duration).toISOString()};
+}
+
+export function formatKronikReset(resetAt: string, language: 'zh'|'en'|'ms') {
+  return new Intl.DateTimeFormat({zh:'zh-MY',en:'en-MY',ms:'ms-MY'}[language],{
+    timeZone:'Asia/Kuala_Lumpur',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',
+  }).format(new Date(resetAt));
 }
