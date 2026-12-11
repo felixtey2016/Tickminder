@@ -45,7 +45,7 @@ export function TickLearnDashboard({language,name,data,minderEntry}:{language:Ti
     <section aria-labelledby="ticklearn-quick-start">
       <h2 id="ticklearn-quick-start">{copy.quickStart}</h2>
       <div className="ticklearn-feature-grid">
-        {[tickLearnProducts[1],quiz,tickLearnProducts[2]].map(({key,path,logo,name})=>{
+        {[tickLearnProducts[1],quiz,...tickLearnProducts.slice(2)].map(({key,path,logo,name})=>{
           const [title,description,action] = copy[key];
           return <article key={key} className="ticklearn-feature">
             <img src={logo} width={132} height={58} alt={name}/>

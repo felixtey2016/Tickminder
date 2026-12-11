@@ -4,7 +4,8 @@ import { AccountContactNumber } from './account-contact-number';
 import { useFilterPreference } from "@/lib/filter-preferences";
 import { BulkDeleteTool } from "./bulk-delete";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {tickCardAdminPath} from "@/lib/kronik-rewards-rules";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useDialogState } from "@/lib/use-dialog-state";
 import { getLanguage, t } from "@/lib/i18n";
@@ -78,6 +79,9 @@ export function AccountDirectory({ users, actor, teachers, students, mutate, bus
       <Suspense fallback={null}><TickLearnUserManager students={students} canConvert={can('accounts.assign')}
         canCreateStudent={can('students.create')} onChanged={onAccountsChanged}/>
         {isAdmin&&<TickLearnContentAccessManager canQuiz={can('quizzes.share')} canMedia={Boolean(actor.isOwner||actor.isGroupChief)}/>}</Suspense>
+      {isAdmin&&<a href={tickCardAdminPath+'?lang='+getLanguage()} className={buttonVariants({variant:'outline'})}>
+        {getLanguage()==='en'?'TickCard settings':'TickCard 设置'}
+      </a>}
     </div>}
     <div className="section-head directory-section-head"><h2>{roleFilter ? PR("parentRoster") : t("账号管理")}</h2>{canResetPassword&&!canCreateAccount&&<Button onClick={()=>setCreate(true)}>{t("重置密码")}</Button>}{canCreateAccount&&<Button adminGrant="accounts.create" onClick={() => setCreate(true)}>{roleFilter ? PR("createParentAccount") : t("新建登录账号")}</Button>}</div>
     <details className="people-help"><summary>{getLanguage()==='en'?'Account permissions':'账号权限说明'}</summary><p className="muted">{t(actor.isOwner ? "admin.accountScopeOwner" : actor.isGroupChief && canManageAdministrators ? "admin.accountScopeChief" : "admin.accountScopeAdministrator")}</p></details>

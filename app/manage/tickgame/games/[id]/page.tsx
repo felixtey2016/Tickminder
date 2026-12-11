@@ -8,11 +8,13 @@ import {studioDraft,studioGames,studioReady} from '@/lib/tickgame-studio-server'
 import {uploadId} from '@/lib/tickgame-studio-schema';
 import {TickGameShell} from '@/components/tickgame-shell';
 import {TickGamePlayer} from '@/components/tickgame-player';
+import {kronikGameId} from '@/lib/kronik-rewards-rules';
 
 export default async function UploadedGame({params,searchParams}:{
   params:Promise<{id:string}>;searchParams:Promise<{lang?:string;version?:string;minderFrom?:string}>;
 }){
   const [{id},query]=await Promise.all([params,searchParams]);
+  if(id===kronikGameId)notFound();
   const language=query.lang==='en'?'en':'zh';
   const minderEntry=tickMinderEntry(query.minderFrom);
   const access=await requireTickGameCatalog(language,Boolean(query.version));

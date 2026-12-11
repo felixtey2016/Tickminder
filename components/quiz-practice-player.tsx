@@ -12,6 +12,7 @@ import {QuizSoundMenu} from '@/components/quiz-sound-menu';
 import {QuizAnswerMascot,QuizCompletionCelebration,QuizCorrectRing,QuizStreakCelebration,quizStreakImage,quizStreakMilestone} from '@/components/quiz-streak-celebration';
 import {TickQuizBrand} from '@/components/tickquiz-brand';
 import {t,type Language} from '@/lib/i18n';
+import {KronikQuizReward} from '@/components/kronik-rewards';
 import {practiceApi,practiceError} from '@/lib/quiz-practice-client';
 import {quizDurationSeconds,formatQuizDuration} from '@/lib/quiz-duration';
 import {quizQuestionLanguages,quizReadText,quizReadingLanguageLabel,type QuizAnswer,type QuizQuestion,type QuizReadingLanguage} from '@/lib/quiz';
@@ -312,6 +313,7 @@ export default function QuizPracticePlayer({attemptId,language,onClose,onChanged
      {canShowRing&&<QuizCorrectRing correct={correctCount} total={questions.length}/>}
      <div className="quiz-result-stats">
       {attempt.scoreVisible&&attempt.score!==null?<>{showSeparateScore&&<p><strong>{t(attempt.pendingManual?'quiz.provisionalScore':'quiz.score')} {attempt.score} / {attempt.totalScore}</strong></p>}{longestStreak!==null&&<p>{t('quiz.longestStreak').replace('{count}',String(longestStreak))}</p>}{showCorrectCount&&questions.length>0&&correctCount===questions.length&&<p className="quiz-streak-perfect"><img src={quizStreakImage('perfect')} alt="" width="48" height="48" loading="lazy"/><strong>{t('quiz.streakPerfect')}</strong></p>}{attempt.rawScore!==null&&attempt.rawTotalScore!==attempt.totalScore&&<p>{t('quiz.rawScore')} · {attempt.rawScore} / {attempt.rawTotalScore}</p>}{attempt.pendingManual>0&&<p>{t('quiz.resultPending')}</p>}</>:<p>{t('quiz.scoreNotReleased')}</p>}{!attempt.answersVisible&&<p>{t('quiz.answersNotReleased')}</p>}{attempt.late&&<p className="quiz-assignment-blocked">{t('quiz.late')}</p>}{attempt.submissionReason==='timer'&&<p>{t('quiz.autoSubmittedTimer')}</p>}{attempt.submissionReason==='deadline'&&<p>{t('quiz.autoSubmittedDeadline')}</p>}{timeTaken!==null&&<p className="quiz-time-taken" data-testid="quiz-time-taken"><Timer size={16} aria-hidden="true"/><strong>{t('quiz.timeTaken')}</strong><time dateTime={'PT'+timeTaken+'S'}>{formatQuizDuration(timeTaken)}</time></p>}{attempt.submittedAt&&<time dateTime={attempt.submittedAt}>{dateFormatter.format(new Date(attempt.submittedAt))} GMT+8</time>}</div></div></div></section>}
+   {done&&attempt.canAnswer&&<KronikQuizReward key={attempt.id+':'+attempt.revision} attemptId={attempt.id} language={language==='zh'?'zh':'en'}/>}
    {done&&(!attempt.scoreVisible||!attempt.answersVisible)&&<Button variant="outline" disabled={loading||busy} onClick={()=>{if(pendingResultCue.current)audio.prepareEffect(false);void load();}}>{t('quiz.refresh')}</Button>}
    {done&&attempt.scoreVisible&&attempt.answersVisible&&<label className="quiz-check"><input type="checkbox" checked={wrongOnly} onChange={e=>{setWrongOnly(e.target.checked);setIndex(0);}}/>{t('quiz.wrongQuestions')}</label>}
    {showQuestionResults&&reviewQuestions.length>0&&<section className="quiz-question-results" aria-label={t('quiz.questionResults')}>

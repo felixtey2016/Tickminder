@@ -6,13 +6,14 @@ import {tickLearnGameFreeFlags} from '@/lib/ticklearn-game-access';
 import {studioGames} from "@/lib/tickgame-studio-server";
 import {TickGameShell} from "@/components/tickgame-shell";
 import {GameCards,gamePageSize} from "@/components/tickgame-game-card";
+import {kronikGameId} from '@/lib/kronik-rewards-rules';
 
 export default async function TickGamePage({searchParams}: {searchParams: Promise<{lang?:string;minderFrom?:string;subject?:string;limit?:string}>}) {
   const query=await searchParams;
   const language=query.lang==="en" ? "en" : "zh";
   const minderEntry=tickMinderEntry(query.minderFrom);
   const access=await requireTickGameCatalog(language);
-  const games=(await studioGames()).filter(game=>access==='admin'||game.published!==false);
+  const games=(await studioGames()).filter(game=>game.id!==kronikGameId&&(access==='admin'||game.published!==false));
   const showSejarah=games.some(game=>game.subject.toLowerCase()==='sejarah');
   const subjects=[...new Set(games.map(game=>game.subject))].filter(subject=>subject.toLowerCase()!=='sejarah');
   const active=subjects.find(subject=>subject===query.subject);

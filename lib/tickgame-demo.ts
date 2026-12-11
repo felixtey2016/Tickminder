@@ -5,10 +5,12 @@ import {builtinTickGame,tickLearnGameIsFree} from './ticklearn-game-access';
 import {env} from 'cloudflare:workers';
 import {uploadId,validPackagePath} from './tickgame-studio-schema';
 import {bundlePrefix,studioApi,studioCover,studioDraft,studioGames,studioReady} from './tickgame-studio-server';
-import {tickLearnAccountOrigin, tickLearnStudyOrigin, tickLearnGamePath, tickLearnReturn, tickMinderOrigin} from './ticklearn-routes';
+import {tickLearnAccountOrigin, tickLearnStudyOrigin, tickLearnGamePath, tickLearnLanguage, tickLearnReturn, tickMinderEntry, tickMinderOrigin} from './ticklearn-routes';
 import {hashToken, toBase64Url, type Account} from './auth';
 import {boundAccountSessionHash} from './account-session';
 import {tickLearnHomeLogo,tickLearnProducts,tickLearnSessionScript} from './ticklearn-navigation';
+import {kronikGameId,kronikVersion,tickCardPlayPath} from './kronik-rewards-rules';
+import {kronikMainScript,requireTickCardPackAllowance} from './tickcard-pack-module';
 
 export const catalogOrigin = 'https://tickgame.tickminder.com';
 export const gameOrigin = 'https://play-tickgame.tickminder.com';
@@ -68,11 +70,19 @@ const types: Record<string,string> = {
   zip:'application/zip', pdf:'application/pdf', png:'image/png', webp:'image/webp', jpg:'image/jpeg', jpeg:'image/jpeg',
   webm:'video/webm', mp3:'audio/mpeg', ogg:'audio/ogg', wav:'audio/wav', opus:'audio/ogg', m4a:'audio/mp4', mp4:'video/mp4',
 };
-const csp = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; worker-src 'self' blob:; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors " + catalogOrigin;
+const csp = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; worker-src 'self' blob:; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors ";
 
-export async function tickGameAsset(request: Request, bucket?: R2Bucket) {
+export async function launchTickGameBundle(bucket:R2Bucket,game:string,version:string) {
+  if(!await studioReady(bucket,game,version))return missing();
+  const key=await signingKey(bucket);
+  if(!key)return missing();
+  const ticket=await issue(key,bundlePurpose(game,version),sessionLifetime);
+  return new Response(null,{status:303,headers:{...privateHeaders,Location:gameOrigin+'/bundle/'+game+'/'+version+'/'+ticket+'/'}});
+}
+
+export async function tickGameAsset(request: Request, bucket?: R2Bucket, assets?: Pick<Fetcher,'fetch'>) {
   const url = new URL(request.url);
-  if (!bucket || (request.method!=='GET' && request.method!=='HEAD')) return missing();
+  if (!bucket || request.headers.has('service-worker') || (request.method!=='GET' && request.method!=='HEAD')) return missing();
   const bundle=/^\/bundle\/([a-f0-9-]{36})\/([a-f0-9-]{36})\/([^/]{1,240})\/(.*)$/.exec(url.pathname);
   if(bundle){
     const [,game,version,ticket,file]=bundle;
@@ -81,7 +91,38 @@ export async function tickGameAsset(request: Request, bucket?: R2Bucket) {
     if(!uploadId.safeParse(game).success||!uploadId.safeParse(version).success||!validPackagePath(path))return missing();
     const key=await signingKey(bucket);
     if(!key||!await valid(key,ticket,bundlePurpose(game,version),sessionLifetime))return missing();
-    return packageFile(request,bucket,bundlePrefix(game,version)+path,path);
+    const frameOrigin=game===kronikGameId?tickLearnStudyOrigin:catalogOrigin;
+    if(game===kronikGameId&&version===kronikVersion){
+      if(path==='__tickcard-save.js'){
+        if(!assets)return missing();
+        const script=await assets.fetch(new Request(new URL('/branding/tickcard-save-frame.js',request.url),{method:request.method}));
+        if(!script.ok)return missing();
+        return new Response(script.body,{headers:{...privateHeaders,'Content-Type':'text/javascript; charset=utf-8'}});
+      }
+      if(path==='index.html'){
+        const index=await bucket.get(bundlePrefix(game,version)+path);
+        if(!index)return missing();
+        const html=await new Response(index.body).text();
+        const entry='<script type="module" crossorigin src="./'+kronikMainScript+'"></script>';
+        const boot='<script defer src="./__tickcard-save.js" data-parent="'+tickLearnStudyOrigin+'"></script>';
+        if(!html.includes(entry))return missing();
+        const secured=html.replace(entry,boot);
+        return new Response(request.method==='HEAD'?null:secured,{headers:{...privateHeaders,
+          'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':csp+frameOrigin,
+          'Permissions-Policy':'camera=(), microphone=(), geolocation=()','X-Robots-Tag':'noindex, nofollow',
+        }});
+      }
+      if(path===kronikMainScript){
+        const module=await bucket.get(bundlePrefix(game,version)+path);
+        if(!module)return missing();
+        const updated=requireTickCardPackAllowance(await new Response(module.body).text());
+        if(!updated)return missing();
+        return new Response(request.method==='HEAD'?null:updated,{headers:{
+          ...privateHeaders,'Content-Type':'text/javascript; charset=utf-8',
+        }});
+      }
+    }
+    return packageFile(request,bucket,bundlePrefix(game,version)+path,path,frameOrigin);
   }
   if (url.pathname === '/start') {
     const ticket = url.searchParams.get('ticket');
@@ -103,7 +144,7 @@ export async function tickGameAsset(request: Request, bucket?: R2Bucket) {
   return packageFile(request,bucket,gamePrefix+path,path);
 }
 
-async function packageFile(request:Request,bucket:R2Bucket,objectKey:string,path:string){
+async function packageFile(request:Request,bucket:R2Bucket,objectKey:string,path:string,frameOrigin=catalogOrigin){
   if(request.headers.has('service-worker'))return missing();
   const rangeHeader = request.headers.get('range');
   let range: {offset:number;length:number;size:number} | undefined;
@@ -120,7 +161,7 @@ async function packageFile(request:Request,bucket:R2Bucket,objectKey:string,path
   }
   const object = request.method==='HEAD' ? await bucket.head(objectKey) : await bucket.get(objectKey,range ? {range:{offset:range.offset,length:range.length}} : undefined);
   if (!object) return missing();
-  const headers = new Headers({...privateHeaders,'Content-Security-Policy':csp,'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
+  const headers = new Headers({...privateHeaders,'Content-Security-Policy':csp+frameOrigin,'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
     'X-Robots-Tag':'noindex, nofollow','Content-Type':types[path.split('.').pop()?.toLowerCase()||'']||'application/octet-stream',
     'Content-Length':String(range?.length??object.size),'Accept-Ranges':'bytes'});
   if (path.endsWith('.pdf')) headers.set('Content-Disposition','attachment');
@@ -178,6 +219,13 @@ export async function hasTickGameCatalogSession(value?:string) {
 export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) {
   const url = new URL(request.url);
   const catalogSession=()=>request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-tickgame-catalog=([^;]+)/)?.[1];
+  if((request.method==='GET'||request.method==='HEAD')&&url.pathname.replace(/\/$/,'')==='/games/'+kronikGameId){
+    const destination=new URL(tickCardPlayPath,tickLearnStudyOrigin);
+    destination.searchParams.set('lang',tickLearnLanguage(url.searchParams.get('lang')));
+    const entry=tickMinderEntry(url.searchParams.get('minderFrom'));
+    if(entry)destination.searchParams.set('minderFrom',entry);
+    return new Response(null,{status:303,headers:{...privateHeaders,Location:destination.href}});
+  }
   if(url.pathname==='/studio-api'){
     if(!bucket || request.headers.get('origin')!==catalogOrigin ||
        await tickGameCatalogAccess(catalogSession())!=='admin')return missing();
@@ -225,17 +273,13 @@ export async function tickGameCatalogRoute(request: Request, bucket?: R2Bucket) 
       if(access!=='admin'&&builtin.published===false||access==='free'&&!await tickLearnGameIsFree(builtin))return missing();
       return launchTickGame(bucket);
     }
-    if(!uploadId.safeParse(game).success)return missing();
+    if(!uploadId.safeParse(game).success||game===kronikGameId)return missing();
     const preview=url.searchParams.get('version');
     if(preview&&(access!=='admin'||!uploadId.safeParse(preview).success))return missing();
     const entry=preview ? undefined : (await studioGames(bucket)).find(item=>item.id===game);
     if(entry&&access!=='admin'&&entry.published===false||access==='free'&&(!entry||!await tickLearnGameIsFree(entry)))return missing();
     const version=preview || entry?.version;
-    if(!version || !await studioReady(bucket,game,version))return missing();
-    const key=await signingKey(bucket);
-    if(!key)return missing();
-    const ticket=await issue(key,bundlePurpose(game,version),sessionLifetime);
-    return new Response(null,{status:303,headers:{...privateHeaders,Location:gameOrigin+'/bundle/'+game+'/'+version+'/'+ticket+'/'}});
+    return version?launchTickGameBundle(bucket,game,version):missing();
 
   }
   const studioImage=/^\/covers\/([a-f0-9-]{36}|sej-f4-bab-1)$/.exec(url.pathname);

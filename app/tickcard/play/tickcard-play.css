@@ -1,0 +1,60 @@
+.tickcard-play-screen {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100vh;
+  block-size: 100dvh;
+  overflow: hidden;
+  background: var(--ui-nav-surface, #ece8f4);
+}
+.tickcard-play-toolbar {
+  display: flex;
+  align-items: center;
+  padding-block: max(4px, env(safe-area-inset-top)) 4px;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  border-bottom: 1px solid var(--ui-border, #ddd6ea);
+  background: var(--ui-surface, #fff);
+}
+.tickcard-exit {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: 8px;
+  padding-inline: 9px 14px;
+  border-radius: 8px;
+  color: var(--ui-text, #29213b);
+  font-weight: 650;
+}
+.tickcard-exit:is(:hover,:focus-visible) { background: var(--ui-accent-soft, #ebe4fc); }
+.tickcard-exit:focus-visible { outline: 2px solid var(--ui-accent, #5733bb); }
+.tickcard-save-indicator {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-inline-start: auto;
+  padding-inline-start: .4rem;
+  font-size: .82rem;
+  color: var(--ui-text, #29213b);
+}
+.tickcard-save-indicator button {
+  padding: .35rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.tickcard-play-viewport {
+  display: grid;
+  justify-items: center;
+  container-type: size;
+  min-block-size: 0;
+  margin-block-end: env(safe-area-inset-bottom);
+}
+.tickcard-play-viewport iframe {
+  display: block;
+  inline-size: min(100%, 520px);
+  inline-size: min(100%, 72cqh);
+  block-size: 100%;
+  border: 0;
+  background: #141220;
+}

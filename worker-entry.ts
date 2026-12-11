@@ -8,6 +8,7 @@ import {newDiagnosticContext,withDiagnosticContext} from './lib/diagnostics-cont
 import {reportUnexpectedError} from './lib/diagnostics-server';
 import {watchPreviewBranding,watchPreviewConfig,watchPreviewLegacyLocation,type WatchPreviewBindings} from './lib/watch-preview-config';
 import {tickLearnHomeLogo,tickLearnProducts,tickLearnSessionScript} from './lib/ticklearn-navigation';
+import {isTickCardPath} from './lib/kronik-rewards-rules';
 const sources=new Set(['/api/action','/api/class-sessions','/api/invoices','/api/invoice-finance','/api/invoice-attendance-corrections','/api/parents','/api/manage','/api/groups']);
 const watchPaths=new Set([
  '/api/watch-preview/catalog','/api/watch-preview/playlists','/api/watch-preview/playlist-editor','/api/watch-preview/social','/api/watch-preview/facets','/api/watch-preview/academic-options','/api/watch-preview/redeem',
@@ -21,6 +22,7 @@ export default {
   const requestedUrl=new URL(request.url);
   const {origin,pathname,searchParams}=requestedUrl;
   const screen=/^\/ticklearn\/(login|signup|study|settings|access)\/?$/.exec(pathname)?.[1];
+  const card=isTickCardPath(pathname);
   const language=tickLearnLanguage(searchParams.get('lang'));
   const isGoogleScreen=(screen==='login'||screen==='signup')&&searchParams.get('google')==='1';
   if(['GET','HEAD'].includes(request.method)){
@@ -38,13 +40,16 @@ export default {
     }
   }
   // The study host serves learning pages and their authenticated APIs and assets.
-  if(origin===tickLearnStudyOrigin&&!screen&&!tikQuizRoute(pathname)&&
+  if(origin===tickLearnStudyOrigin&&!screen&&!card&&!tikQuizRoute(pathname)&&
      !pathname.startsWith('/api/')&&!pathname.startsWith('/_next/')&&!pathname.startsWith('/assets/')&&
      !/^\/(?:[^/]+\/)*[^/]+\.(?:ico|png|jpe?g|svg|webp|woff2?|js|css|json|webmanifest|mp3|wav|ogg)$/.test(pathname)){
     return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
   }
   if(requestedUrl.pathname==='/api/tickgame/launch'&&!tickGameAppOrigins.includes(requestedUrl.origin))return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
-  if(requestedUrl.origin===gameOrigin) return tickGameAsset(request,(bindings as Cloudflare.Env).TICKGAME_ASSETS);
+  if(requestedUrl.origin===gameOrigin) {
+    const {TICKGAME_ASSETS,ASSETS}=bindings as Cloudflare.Env&{ASSETS?:Fetcher};
+    return tickGameAsset(request,TICKGAME_ASSETS,ASSETS);
+  }
   if(requestedUrl.origin===catalogOrigin){
     const route=await tickGameCatalogRoute(request,(bindings as Cloudflare.Env).TICKGAME_ASSETS);
     if(route instanceof Response)return route;
@@ -93,7 +98,7 @@ export default {
       }
     }
     response=await app.fetch(request,bindings,ctx);
-    const privateLearningPage=screen==='access'||(origin===tickLearnStudyOrigin&&(screen==='study'||screen==='settings'||tikQuizRoute(pathname)))||
+    const privateLearningPage=screen==='access'||(origin===tickLearnStudyOrigin&&(screen==='study'||screen==='settings'||card||tikQuizRoute(pathname)))||
       (origin===catalogOrigin&&(tickLearnGamePath(pathname)||pathname==='/stats'));
     if(privateLearningPage){
       const headers=new Headers(response.headers);

@@ -3,7 +3,7 @@ import {z} from 'zod';
 export const maxGameZipBytes = 500 * 1024 * 1024;
 export const maxGameTotalBytes = 700 * 1024 * 1024;
 export const maxGameFileBytes = 95_000_000;
-export const maxGameFiles = 1000;
+export const maxGameFiles = 2000;
 export const maxCoverBytes = 5 * 1024 * 1024;
 
 export const uploadId = z.string().regex(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);

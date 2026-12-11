@@ -1,4 +1,5 @@
 import {tikQuizRoute} from './tikquiz-route';
+import {isTickCardPath} from './kronik-rewards-rules';
 
 export const tickLearnOrigin = 'https://learn.tickminder.com';
 export const tickLearnAccountOrigin = 'https://www.tickminder.com';
@@ -63,6 +64,7 @@ export function tickLearnReturn(value: unknown, language: TickLearnLanguage) {
   }
   const accountHost = url.origin === tickLearnStudyOrigin || tickMinderOrigin(url.origin);
   const quiz = accountHost && tikQuizRoute(url.pathname);
+  const card = accountHost && isTickCardPath(url.pathname);
   const play = url.origin === tickLearnPlayOrigin &&
     /^\/(?:videos\/[A-Za-z0-9_-]+\/?|playlists(?:\/[A-Za-z0-9_-]+)?\/?|account(?:\/videos)?\/?|favorites\/?|notifications\/?)?$/.test(url.pathname);
   const game = url.origin === tickLearnGameOrigin && tickLearnGamePath(url.pathname);
@@ -72,8 +74,8 @@ export function tickLearnReturn(value: unknown, language: TickLearnLanguage) {
   }
   url.searchParams.delete('minderFrom');
   if (entry) url.searchParams.set('minderFrom', entry);
-  if (!quiz && !play && !game) return fallback;
-  if (quiz) url.hostname = new URL(tickLearnStudyOrigin).hostname;
+  if (!quiz && !play && !game && !card) return fallback;
+  if (quiz || card) url.hostname = new URL(tickLearnStudyOrigin).hostname;
   for (const key of ['code', 'ticket', 'challenge', 'enter', 'from']) url.searchParams.delete(key);
   if (quiz || play) url.searchParams.set('learn', '1');
   if (play) {
@@ -82,7 +84,8 @@ export function tickLearnReturn(value: unknown, language: TickLearnLanguage) {
   }
   if (game) url.searchParams.delete('version');
   const requestedLanguage=url.searchParams.get('lang');
-  if (requestedLanguage!=='zh'&&requestedLanguage!=='en') url.searchParams.set('lang',tickLearnProductLanguage(language));
+  if (card) url.searchParams.set('lang',tickLearnLanguage(requestedLanguage??language));
+  else if (requestedLanguage!=='zh'&&requestedLanguage!=='en') url.searchParams.set('lang',tickLearnProductLanguage(language));
   return url;
 }
 
