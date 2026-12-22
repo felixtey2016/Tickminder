@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -34,4 +34,31 @@ function checkAssets(folder) {
   }
 }
 checkAssets(resolve(dist, 'client'));
+
+// Vinext can snapshot a preload before the client chunk receives its final
+// hash. Resolve only an unambiguous TickLearn portal entry, never an SSR file.
+// Other missing assets must fail the build instead of shipping a broken link.
+function reconcileClientPreloads() {
+  const client = resolve(dist, 'client');
+  const chunks = resolve(client, '_next/static/chunks');
+  const portal = /^ticklearn-portal-[\w-]+\.js$/;
+  const entries = readdirSync(chunks).filter(name => portal.test(name));
+  const manifests = ['server', 'server/ssr']
+    .map(folder => resolve(dist, folder, '__vite_rsc_assets_manifest.js'))
+    .filter(file => existsSync(file));
+  for (const file of manifests) {
+    const source = readFileSync(file, 'utf8');
+    const output = source.replace(/\/_next\/static\/(?:css|chunks)\/[\w.-]+\.(?:js|css)\b/g, href => {
+      if (existsSync(resolve(client, href.slice(1)))) return href;
+      const name = href.slice('/_next/static/chunks/'.length);
+      if (!portal.test(name) || entries.length !== 1) {
+        throw new Error('Unresolved public asset in RSC manifest: ' + href);
+      }
+      return '/_next/static/chunks/' + entries[0];
+    });
+    if (output !== source) writeFileSync(file, output);
+  }
+}
+reconcileClientPreloads();
+
 console.log('PASS recovery build: expected account, D1/R2 bindings, no local credentials or backup files in assets.');

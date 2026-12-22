@@ -18,9 +18,9 @@ function statement(sql,values=[]){
 }
 const db={prepare:statement,batch:async statements=>{beforeBatch?.();beforeBatch=null;sqlite.exec('BEGIN');try{const results=statements.map(stmt=>stmt.execute());sqlite.exec('COMMIT');return results;}catch(error){sqlite.exec('ROLLBACK');throw error;}}};
 const ownerEmail='catalogue-owner@example.test';
-globalThis.__catalogueRuntime={learningDb:()=>db,pdfBucket:()=>({}),currentBusinessAccount:async()=>actor,OWNER_EMAIL:ownerEmail,isOwnerAccount:value=>value.id==='catalogue-owner'&&value.role==='admin',groupFetch:(...args)=>globalThis.__catalogueFetch(...args)};
+globalThis.__catalogueRuntime={learningDb:()=>db,pdfBucket:()=>({}),currentBusinessAccount:async()=>actor,currentIdentity:async()=>actor?{account:actor,local:null,google:null}:null,OWNER_EMAIL:ownerEmail,isOwnerAccount:value=>value.id==='catalogue-owner'&&value.role==='admin',groupFetch:(...args)=>globalThis.__catalogueFetch(...args)};
 const sourceUrl=code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64');
-const stub=sourceUrl('export const {learningDb,pdfBucket,currentBusinessAccount,OWNER_EMAIL,isOwnerAccount,groupFetch}=globalThis.__catalogueRuntime;');
+const stub=sourceUrl('export const {learningDb,pdfBucket,currentBusinessAccount,currentIdentity,OWNER_EMAIL,isOwnerAccount,groupFetch}=globalThis.__catalogueRuntime;');
 const cache=new Map();
 async function load(file){
  if(cache.has(file))return cache.get(file);
@@ -110,8 +110,10 @@ sqlite.prepare('UPDATE students SET grade=? WHERE name=?').run('Form 3','Fiction
 const backupRoute=(await load('app/api/backup-export/route.ts')).module;
 const backupRequest=()=>new Request('https://catalogue.example.test/api/backup-export',{headers:{authorization:'Bearer fictional-catalogue-backup-token-with-32-characters'}});
 const exportResponse=await backupRoute.GET(backupRequest()),snapshot=await exportResponse.json();
-check(()=>assert.equal(exportResponse.status,200));check(()=>assert.equal(snapshot.format,'timelyo-d1-v20'));
-check(()=>assert.deepEqual(Object.keys(snapshot.tables).sort(),expectedSnapshotTables(20).sort()));
+check(()=>assert.equal(exportResponse.status,200));check(()=>assert.equal(snapshot.format,'timelyo-d1-v42'));
+check(()=>assert.equal(snapshotVersion(snapshot),42));
+check(()=>assert.deepEqual(Object.keys(snapshot.tables).sort(),expectedSnapshotTables(42,snapshot.tables).sort()));
+for(const table of expectedSnapshotTables(20))check(()=>assert(Object.hasOwn(snapshot.tables,table),'Historical v20 table retained: '+table));
 check(()=>assert.equal(snapshot.tables.academic_catalogues.rows.length,2));
 check(()=>assert.equal(snapshot.tables.student_grade_promotions.rows.length,1));
 const savedQuizCatalogue=sqlite.prepare("SELECT * FROM academic_catalogues WHERE scope='quiz'").get();

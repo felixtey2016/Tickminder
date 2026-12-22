@@ -26,9 +26,6 @@ body { background: var(--ui-canvas); color: var(--ui-ink); font-size: 16px; }
 .panel h2, .section-head h2 { font-size: 18px; line-height: 1.45; }
 .muted, .home-card-detail, .panel > .muted, .learning-card small { color: var(--ui-secondary); line-height: 1.5; }
 input::placeholder, textarea::placeholder { color: var(--ui-secondary); }
-.app-shell [data-slot="button"], .auth-card [data-slot="button"] { min-height: 44px; border-radius: 6px; box-shadow: none; font-size: 14px; padding: 10px 16px; line-height: 1.5; }
-.app-shell [data-slot="button"][data-size="icon"] { width: 44px; min-width: 44px; padding: 8px; }
-form input:not([type=checkbox]):not([type=radio]), form select, form textarea { border-radius: 6px; padding: 12px; font-size: 16px; min-height: 48px; }
 .topbar { height: 64px; padding: 0 24px; background: var(--ui-nav); }
 .brand-logo, .brand-logo.small { background: transparent; border-radius: 0; }
 .brand-logo img { display: block; transform: none; }
@@ -114,7 +111,6 @@ form input:not([type=checkbox]):not([type=radio]), form select, form textarea { 
 .lesson-title { gap: 12px; align-items: flex-start; }
 .lesson-title > strong { font-size: 18px; }
 .lesson-body > p { color: var(--ui-secondary); font-size: 14px; margin: 8px 0 16px; }
-.status { font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
 .lesson-actions, .portal-actions { gap: 12px; margin: 12px 0 0; }
 .lesson-more { z-index: 90; display: grid; gap: 8px; padding: 12px; width: min(300px,calc(100vw - 32px)); background: white; border-color: var(--ui-line); border-radius: 8px; }
 .lesson-more [data-slot="button"] { justify-content: flex-start; min-height: 44px; white-space: normal; }
@@ -131,19 +127,9 @@ body:has([data-slot="dialog-overlay"]) .lesson-more { visibility: hidden; pointe
 .lesson-history[open] > summary::before { transform: rotate(90deg); }
 
 /* Filtering stays close to lists; term management and bulk deletion stay visible. */
-.filter-panel { border: 1px solid var(--ui-line); border-radius: 8px; margin: 16px 0; background: white; }
-.filter-panel > summary { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 12px 16px; color: var(--ui-purple); list-style: none; cursor: pointer; font-size: 14px; font-weight: 600; }
-.filter-panel > summary::-webkit-details-marker { display: none; }
-.filter-panel > summary > span { flex: 1; }
-.filter-panel summary small { margin-left: 12px; color: var(--ui-secondary); font-size: 12px; }
-.filter-panel[open] > summary > svg:last-child { transform: rotate(180deg); }
-.filter-panel-fields { display: grid; gap: 16px; padding: 4px 16px 16px; }
-.filter-panel-fields .directory-filters { margin: 0; }
-.filter-panel-fields > button { justify-self: start; }
-.filter-panel-fields .check-row { margin: 0; }
 .directory-filters { gap: 16px; }
 .directory-filters label { font-size: 14px; font-weight: 600; }
-.directory-filters input, .directory-filters select { min-height: 48px; border-radius: 6px; font-size: 16px; border-color: #d9d6ea; }
+.directory-filters input, .directory-filters select { min-height: 48px; border-radius: var(--ui-control-radius); font-size: var(--ui-body); border-color: var(--ui-control-line); }
 .classroom-term-tools { display: flex; align-items: flex-end; gap: 12px; margin-top: 20px; }
 .classroom-term-tools .directory-filters { flex: 1; display: block; margin: 0; min-width: 0; }
 .classroom-term-tools > button { flex-shrink: 0; margin: 0; }
@@ -183,14 +169,6 @@ body:has([data-slot="dialog-overlay"]) .lesson-more { visibility: hidden; pointe
 
 /* Transparent artwork occupies page whitespace, never a white image tile. */
 .mascot { display: block; object-fit: contain; flex-shrink: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-.page-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 40px 16px; gap: 16px; background: transparent; border: 0; box-shadow: none; border-radius: 0; }
-.page-state h2 { margin: 0; font-size: 18px; line-height: 1.5; font-weight: 600; }
-.page-state p { margin: 0; color: var(--ui-secondary); max-width: 34rem; font-size: 14px; overflow-wrap: anywhere; }
-.student-learning > .panel:has(.page-state-empty), .panel:has(> .page-state-success) { background: transparent; border: 0; padding: 0; }
-.page-skeleton { width: min(480px,100%); display: grid; gap: 16px; margin-top: 8px; }
-.page-skeleton span { display: block; background: #e9e7f1; border-radius: 6px; height: 64px; }
-.page-skeleton span:nth-child(2) { width: 84%; }
-.page-skeleton span:nth-child(3) { width: 64%; }
 .auth-loading { min-height: 100dvh; background: var(--ui-canvas); display: grid; align-content: center; justify-items: center; padding: 24px; }
 .auth-loading > .language-switch { position: absolute; right: 16px; top: 16px; }
 .homework-submit-confirmation { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 0; text-align: center; background: transparent; }
@@ -200,8 +178,6 @@ body:has([data-slot="dialog-overlay"]) .lesson-more { visibility: hidden; pointe
 .auth-story .brand-logo { background: transparent; border-radius: 0; }
 .auth-card { border-radius: 12px; box-shadow: none; border: 1px solid var(--ui-line); }
 .auth-story h2 { font-size: 44px; line-height: 1.2; letter-spacing: -.02em; }
-.action-toast { box-shadow: 0 4px 20px #24204318; border-radius: 8px; font-weight: 500; }
-.action-toast button { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-top: -8px; margin-right: -8px; }
 .lesson-dialog { border-radius: 12px; box-shadow: 0 8px 32px #24204318; }
 @media (max-width: 900px) {
   .topbar { height: 64px; padding: 0 16px; }
@@ -250,7 +226,6 @@ body:has([data-slot="dialog-overlay"]) .lesson-more { visibility: hidden; pointe
   .learning-form { gap: 24px; }
   .learning-file-actions a { min-height: 44px; }
   .auth-card { padding: 24px; }
-  .page-state { padding: 32px 12px; }
 }
 @media (max-width: 360px) {
   .topbar { padding-inline: 12px; gap: 8px; }

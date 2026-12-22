@@ -44,11 +44,12 @@ export function PageState({ kind, title, description, action, onAction, pose }: 
   title: string; description?: string; action?: string; onAction?: () => void;
   pose?: MascotPose;
 }) {
-  return <div className={`page-state page-state-${kind}`} role={kind === "error" ? "alert" : "status"} aria-busy={kind === "loading" || undefined}>
+  return <div className={`page-state page-state-${kind}`} role={kind === "error" ? "alert" : "status"} aria-atomic="true" aria-busy={kind === "loading" ? true : undefined}
+    data-error-popup-ignore={kind === "error" && action && onAction ? true : undefined}>
     <Mascot pose={pose || kind} size={kind === "loading" ? 96 : 136}/>
     <h2>{t(title)}</h2>
     {description && <p>{t(description)}</p>}
-    {action && onAction && <Button variant="outline" onClick={onAction}>{t(action)}</Button>}
+    {action && onAction && <Button type="button" variant={kind === "error" ? "default" : "outline"} onClick={onAction}>{t(action)}</Button>}
     {kind === "loading" && <div className="page-skeleton" aria-hidden="true"><span/><span/><span/></div>}
   </div>;
 }

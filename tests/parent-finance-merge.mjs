@@ -49,6 +49,24 @@ beforeBatch=()=>{
 };
 expect(await post(manage,{action:'permanentDelete',entries,confirm:true,previewAt:race.previewAt,fingerprint:race.fingerprint},chief),409,'financial change during delete transaction blocks stale plan');check(()=>assert.ok(sqlite.prepare('SELECT id FROM accounts WHERE id=?').get(target.id)));
 const fresh=expect(await post(manage,{action:'previewDelete',entries},chief),200,'fresh financial delete approval'),historyBeforeDelete=sqlite.prepare('SELECT count(*) n FROM parent_financial_events').get().n,studentCount=sqlite.prepare('SELECT count(*) n FROM students').get().n;
-expect(await post(manage,{action:'permanentDelete',entries,confirm:true,previewAt:fresh.previewAt,fingerprint:fresh.fingerprint},chief),200,'valid parent delete preserves financial authorization history');check(()=>assert(!currentFinancial(target)));check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM parent_financial_events').get().n,historyBeforeDelete));check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM students').get().n,studentCount));check(()=>assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]));
+// The retained-data contract suspends the login. No link, grant or history
+// may be lost, and a formerly revoked grant cannot be reactivated by this operation.
+const revoked=currentFinancial(target);
+check(()=>assert.equal(revoked.active,0));
+const result=expect(await post(manage,{action:'permanentDelete',entries,confirm:true,previewAt:fresh.previewAt,fingerprint:fresh.fingerprint},chief),200,'valid parent deactivation preserves financial authorization history');
+check(()=>assert.equal(result.retainedData,true));check(()=>assert.equal(result.deactivatedCount,1));
+check(()=>assert.ok(sqlite.prepare('SELECT disabled_at FROM accounts WHERE group_id=? AND id=?').get(group,target.id).disabled_at));
+check(()=>assert.deepEqual(currentFinancial(target),revoked));
+check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM parent_financial_access WHERE group_id=? AND parent_account_id=? AND active=1').get(group,target.id).n,0));
+check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM sessions WHERE account_id=?').get(target.id).n,0));
+// Separately retain the physical cascade assertion on an isolated link removal.
+// Roll it back before validating the preserved snapshot.
+sqlite.exec('SAVEPOINT link_cascade');
+try {
+ check(()=>assert.equal(sqlite.prepare('DELETE FROM parent_child_links WHERE group_id=? AND id=?').run(group,revoked.link_id).changes,1));
+ check(()=>assert(!currentFinancial(target)));
+ check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM parent_financial_events').get().n,historyBeforeDelete));
+} finally {sqlite.exec('ROLLBACK TO link_cascade; RELEASE link_cascade');}
+check(()=>assert.deepEqual(currentFinancial(target),revoked));check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM parent_financial_events').get().n,historyBeforeDelete));check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM students').get().n,studentCount));check(()=>assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]));
 const {checkRestoredParents,checkRestoredParentFinance}=await import('../scripts/backup-order.mjs');check(()=>assert.doesNotThrow(()=>checkRestoredParents(sqlite)));check(()=>assert.doesNotThrow(()=>checkRestoredParentFinance(sqlite)));
 console.log(JSON.stringify({suite:'parent-finance-merge-delete-races',checks,productionWrites:false}));sqlite.close();

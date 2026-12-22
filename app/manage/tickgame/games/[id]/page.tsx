@@ -11,12 +11,13 @@ import {TickGamePlayer} from '@/components/tickgame-player';
 import {kronikGameId} from '@/lib/kronik-rewards-rules';
 
 export default async function UploadedGame({params,searchParams}:{
-  params:Promise<{id:string}>;searchParams:Promise<{lang?:string;version?:string;minderFrom?:string}>;
+  params:Promise<{id:string}>;searchParams:Promise<{lang?:string;version?:string;learnLang?:string;minderFrom?:string}>;
 }){
   const [{id},query]=await Promise.all([params,searchParams]);
   if(id===kronikGameId)notFound();
   const language=query.lang==='en'?'en':'zh';
   const minderEntry=tickMinderEntry(query.minderFrom);
+  const returnMalay=language==='en'&&query.learnLang==='ms';
   const access=await requireTickGameCatalog(language,Boolean(query.version));
   if(!uploadId.safeParse(id).success)notFound();
   const bucket=env.TICKGAME_ASSETS;
@@ -27,7 +28,7 @@ export default async function UploadedGame({params,searchParams}:{
   if(!game||version&&!await studioReady(bucket,id,version))notFound();
   if(published&&(access!=='admin'&&published.published===false||access==='free'&&!await tickLearnGameIsFree(published)))notFound();
   const src='/play?'+new URLSearchParams({game:id,...(version?{version}:{})});
-  return <TickGameShell language={language} backTo="subjects" learning={access!=='admin'} minderEntry={minderEntry}>
+  return <TickGameShell returnMalay={returnMalay} language={language} backTo="subjects" learning={access!=='admin'} minderEntry={minderEntry}>
     <div className="tickgame-demo">
       <h1>{game.title}</h1>
       {game.description&&<p>{game.description}</p>}

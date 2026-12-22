@@ -1,6 +1,7 @@
 'use client';
 import {useId,type ReactNode} from 'react';
 import {ChevronRight,type LucideIcon} from 'lucide-react';
+import {getLanguage} from '@/lib/i18n';
 import {ProductEntryLogo} from './product-entry-logo';
 import './navigation-hub.css';
 
@@ -12,7 +13,6 @@ export function NavigationHub({title,description,sections,onChoose,leading,child
  const id=useId();
  return <div className="navigation-hub" data-testid="navigation-hub">
   {(title||description)&&<div className="navigation-hub-heading">{title&&<h1>{title}</h1>}{description&&<p>{description}</p>}</div>}
-  {leading}
   {sections.filter(section=>section.items.length>0).map(section=><section key={section.id} className="navigation-hub-section" aria-labelledby={`${id}-${section.id}`}>
    <h2 id={`${id}-${section.id}`}>{section.title}</h2>
    <div className={'navigation-hub-items navigation-hub-'+(section.layout||'grid')}>
@@ -26,6 +26,10 @@ export function NavigationHub({title,description,sections,onChoose,leading,child
     </button>)}
    </div>
   </section>)}
+  {leading&&<section className="navigation-hub-section navigation-hub-learning" aria-labelledby={id+'-products'}>
+   <h2 id={id+'-products'}>{getLanguage()==='zh'?'学习平台':'Learning products'}</h2>
+   {leading}
+  </section>}
   {children&&<div className="navigation-hub-utilities">{children}</div>}
  </div>;
 }

@@ -58,8 +58,9 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
   const approvedBack = useRef<string | null>(null);
   const activeLanguage = useRef(language);
   activeLanguage.current = language;
-  const fromLearn = useRef(new URLSearchParams(window.location.search).get('learn')==='1');
-  const minderEntry = useRef(tickMinderEntry(new URLSearchParams(window.location.search).get('minderFrom'))).current;
+  const returnMalay = new URL(location.href,window.location.origin).searchParams.get('learnLang')==='ms';
+  const [fromLearn] = useState(()=>new URLSearchParams(window.location.search).get('learn')==='1');
+  const [minderEntry] = useState(()=>tickMinderEntry(new URLSearchParams(window.location.search).get('minderFrom')));
   current.current = location;
   useEffect(() => {
     document.title = TICK_QUIZ_PAGE_TITLE;
@@ -93,7 +94,9 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
   function quizHref(path:string,selected:Language=language) {
     const url = new URL(path,window.location.origin);
     url.searchParams.set('lang',selected);
-    if(fromLearn.current)url.searchParams.set('learn','1');
+    if(fromLearn)url.searchParams.set('learn','1');
+    if(returnMalay&&selected==='en')url.searchParams.set('learnLang','ms');
+    else url.searchParams.delete('learnLang');
     if(minderEntry)url.searchParams.set('minderFrom',minderEntry);
     return url.pathname+url.search;
   }
@@ -114,7 +117,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
   const label = (zh: string, en: string) => language === 'zh' ? zh : en;
   const free = account.role === 'learner' ? account.tickLearnFree : undefined;
   const learningOnly = account.role === 'learner';
-  const learnNavigation = learningOnly || fromLearn.current || (typeof window !== 'undefined' && window.location.origin === tickLearnStudyOrigin);
+  const learnNavigation = learningOnly || fromLearn || (typeof window !== 'undefined' && window.location.origin === tickLearnStudyOrigin);
   const role = account.role === 'pending' || account.role === 'learner' ? 'student' : account.role;
   const author = role === 'teacher' || role === 'admin';
   const can = (grant: Parameters<typeof canAdminAction>[1]) => canAdminAction(account, grant);
@@ -125,6 +128,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
   const url = new URL(location.href, window.location.origin);
   const routeParams=new URLSearchParams(url.search);
   routeParams.delete('lang');
+  routeParams.delete('learnLang');
   const routeKey=url.pathname+'?'+routeParams;
   const route = tikQuizRoute(url.pathname) || {section: 'home'};
   const section = route.section === 'home' ? defaultTab : route.section;
@@ -133,7 +137,8 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
   const playing = (section === 'play' || section === 'results') && route.id;
   const showTabs = ['bank', 'subjective', 'mine', 'assigned', 'history', 'manage'].includes(section);
   const landing = tikQuizPath(defaultTab);
-  const appHome = learnNavigation ? tickLearnStudyOrigin+'/ticklearn/study?lang='+language+tickMinderEntryQuery(minderEntry) : role === 'admin' || role === 'teacher' ? '/teaching' : '/learning';
+  const homeLanguage = learnNavigation&&returnMalay&&language==='en'?'ms':language;
+  const appHome = learnNavigation ? tickLearnStudyOrigin+'/ticklearn/study?lang='+homeLanguage+tickMinderEntryQuery(minderEntry) : role === 'admin' || role === 'teacher' ? '/teaching' : '/learning';
 
   function openAttempt(id: string, submitted = false) {
     go(tikQuizPath(submitted ? 'results' : 'play', id), {returnTo: location.href});
@@ -198,7 +203,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
 
   return <AdminPermissionContext.Provider value={account}>
     <div className={'tikquiz-shell'+(learnNavigation?' ticklearn-app-view':'')} data-testid="tikquiz">
-      {learnNavigation&&<TickLearnNavigation active="quiz" language={language} minderEntry={minderEntry}/>}
+      {learnNavigation&&<TickLearnNavigation active="quiz" language={homeLanguage} minderEntry={minderEntry}/>}
       {!playing && <header className="tikquiz-header"><div className="tikquiz-header-inner">
         <a href={quizHref(landing)} className="tikquiz-logo" onClick={event => {
           if (navigateClick(event)) { event.preventDefault(); go(landing, {guarded: true}); }
@@ -208,7 +213,7 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
             changeLanguage(next);
             go(location.href,{replace:true,returnTo:location.returnTo,language:next});
           }}/>
-          {learnNavigation?<TickLearnBack href={appHome} language={language} minderEntry={minderEntry}/>:
+          {learnNavigation?<TickLearnBack href={appHome} language={homeLanguage} minderEntry={minderEntry}/>:
           <a className="tikquiz-app-link" href={appHome} aria-label={label('返回 Tickminder', 'Back to Tickminder')} title={label('返回 Tickminder', 'Back to Tickminder')}>
             <ArrowLeft size={17} aria-hidden="true"/>
             <span className="tikquiz-app-link-full">{label('返回 Tickminder', 'Back to Tickminder')}</span>
@@ -217,11 +222,11 @@ export default function TikQuizEntry({initialPath, account, language, changeLang
         </div>
       </div></header>}
       <main className={'tikquiz-content' + (playing ? ' tikquiz-content-player' : '')}>
-        {free && section==='bank' && <p className="ticklearn-free-note">{free.unlimited
+        {free && section==='bank' && <details className="ticklearn-free-note quiz-plan-note"><summary>{free.unlimited
           ? label('免费方案 · 不限刷题次数','Free plan · Unlimited quiz attempts')
           : label(`免费方案 · 可访问 ${free.quizzes} 份测验 · 每天最多作答 ${free.dailyAttempts} 次`,
-            `Free plan · ${free.quizzes} quizzes · Up to ${free.dailyAttempts} attempts a day`)}{' '}
-          {label('高级账号可解锁更多测验。本中心补习学生可使用完整题库。','Premium accounts unlock more quizzes. Students enrolled at our tuition centre get access to the full library.')}</p>}
+            `Free plan · ${free.quizzes} quizzes · Up to ${free.dailyAttempts} attempts a day`)}<span>{label('解锁更多测验','Unlock more quizzes')}</span></summary><p>
+          {label('高级账号可解锁更多测验。本中心补习学生可使用完整题库。','Premium accounts unlock more quizzes. Students enrolled at our tuition centre get access to the full library.')}</p></details>}
         {showTabs && <nav aria-label={TICK_QUIZ_NAME} className="tikquiz-nav">
           {nav.filter(item => item.visible).map(item => <a key={item.section} href={quizHref(tikQuizPath(item.section))}
             aria-current={section === item.section ? 'page' : undefined}

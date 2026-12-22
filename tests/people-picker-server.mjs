@@ -1,3 +1,4 @@
+import {snapshotRows} from './fixtures/snapshot-rows.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
@@ -28,7 +29,7 @@ addStudent('Foreign Student','picker-foreign-student',foreign);sqlite.prepare('I
 addStudent('百分比%_姓名','picker-symbol-student');sqlite.prepare('INSERT INTO teachers(group_id,name,created_at) VALUES(?,?,?)').run(gid,'Teacher %_ Literal',now);
 async function get(route,params,as=admin){actor=as;const response=await route.GET(new Request('https://picker.example.test/api/'+(route===invoiceRoute?'invoices':'payroll')+'?'+new URLSearchParams(params)));return{status:response.status,data:await response.json()};}
 function verify(condition,label){assert(condition,label);checks++;}function ok(result){verify(result.status===200,JSON.stringify(result));return result.data;}
-const before=JSON.stringify(sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({name})=>[name,sqlite.prepare('SELECT * FROM '+name+' ORDER BY rowid').all()]));
+const before=JSON.stringify(sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({name})=>[name,snapshotRows(sqlite,name)]));
 const first=ok(await get(invoiceRoute,{view:'students'}));verify(first.items.length===20&&first.pages===2&&first.total===36,'students remain paginated');verify(!first.items.some(p=>p.student==='Student 35'),'target initially outside first page');
 const studentSearch=ok(await get(invoiceRoute,{view:'students',search:'sTuDeNt 35',selectedId:sid('picker-student-01')}));verify(studentSearch.items.length===1&&studentSearch.items[0].studentId===sid('picker-student-35'),'case-insensitive search covers full roster');verify(studentSearch.selected.studentId===sid('picker-student-01'),'selection retained outside search results');verify(studentSearch.total===1&&studentSearch.pages===1,'count/pagination use same search');
 verify(ok(await get(invoiceRoute,{view:'students',search:'%_'})).items[0].studentId===sid('picker-symbol-student'),'wildcard symbols are literal');
@@ -45,5 +46,5 @@ const foreignId=await payroll.payrollTeacherId(foreign,'Foreign Teacher');verify
 for(const who of[null,teacher,parent,student,limited]){const result=await get(payrollRoute,{view:'teachers',search:'Teacher'},who);verify(result.status===(who?403:401),'payroll picker role/grant denial');}
 verify((await get(payrollRoute,{view:'teachers',search:'x'.repeat(101)})).status===400,'oversized teacher query denied');
 const otherStudents=ok(await get(invoiceRoute,{view:'students'},other));verify(otherStudents.items.length===1&&otherStudents.items[0].student==='Foreign Student','other actor restricted to own group');const otherTeachers=ok(await get(payrollRoute,{view:'teachers'},other));verify(otherTeachers.items.length===1&&otherTeachers.items[0].teacherName==='Foreign Teacher','teacher other actor own group');
-const after=JSON.stringify(sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({name})=>[name,sqlite.prepare('SELECT * FROM '+name+' ORDER BY rowid').all()]));verify(after===before,'all picker searches are read-only');verify(sqlite.prepare('PRAGMA foreign_key_check').all().length===0,'foreign keys valid');
+const after=JSON.stringify(sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({name})=>[name,snapshotRows(sqlite,name)]));verify(after===before,'all picker searches are read-only');verify(sqlite.prepare('PRAGMA foreign_key_check').all().length===0,'foreign keys valid');
 console.log(JSON.stringify({suite:'people-picker-server',checks,networkRequests:0,productionWrites:false}));sqlite.close();globalThis.Date=RealDate;delete globalThis.__invoiceRuntime;

@@ -20,15 +20,36 @@ export function TickLearnDashboard({language,name,data,minderEntry}:{language:Ti
     {label:copy.streak,value:data?.completed ? copy.days(data.streak) : null,detail:copy.streakDetail},
   ];
   return <div className="ticklearn-dashboard">
-    <div className="ticklearn-dashboard-welcome">
-      <section className="ticklearn-dashboard-hero">
+    <section className="ticklearn-dashboard-hero">
+      <div>
         {name&&<p className="ticklearn-dashboard-name">{name}</p>}
         <h1>{copy.welcome}</h1>
-        <p>{copy.subtitle}</p>
-        {data?.spm&&<a href={schedule} className="ticklearn-exam-link">
-          <CalendarDays size={17} aria-hidden="true"/>
-          {data.spm.inProgress ? copy.examInProgress : copy.spm(data.spm.days)}
-        </a>}
+      </div>
+      {data?.spm&&<a href={schedule} className="ticklearn-exam-link">
+        <CalendarDays size={17} aria-hidden="true"/>
+        {data.spm.inProgress ? copy.examInProgress : copy.spm(data.spm.days)}
+      </a>}
+    </section>
+    <div className="ticklearn-dashboard-welcome">
+      <section aria-labelledby="ticklearn-recent-practice" className="ticklearn-recent">
+        <div className="ticklearn-recent-heading">
+          <h2 id="ticklearn-recent-practice">{data&&!recent ? copy.firstHeading : copy.recent}</h2>
+          <a className="ticklearn-dashboard-link" href={quizPage(tikQuizPath('history'))}>{copy.history}</a>
+        </div>
+        {recent ? <>
+          <h3>{recent.title}</h3>
+          <p>{recent.status === 'in_progress' ? copy.inProgress : recent.score === null ? copy.pending : copy.score(recent.score)}</p>
+          <div className="ticklearn-recent-actions">
+            {recent.canRetry&&<a className="ticklearn-dashboard-button" href={quizPage(quizLinkPath(recent.quizId))}>{copy.retry}</a>}
+            {recent.status === 'in_progress'
+              ? <a className="ticklearn-dashboard-button" href={quizPage(tikQuizPath('play',recent.id))}>{copy.resume}</a>
+              : <a className="ticklearn-dashboard-link" href={quizPage(tikQuizPath('results',recent.id))}>{copy.review}</a>}
+          </div>
+        </> : data&&<>
+          <p>{copy.empty}</p>
+          <a className="ticklearn-dashboard-button" href={quizHref}>{copy.first}<ArrowRight size={17} aria-hidden="true"/></a>
+        </>}
+        {!data&&<p role="status">{copy.unavailable}</p>}
       </section>
       {data&&<section className="ticklearn-plan" aria-labelledby="ticklearn-current-plan">
         <h2 id="ticklearn-current-plan">{copy.plan}</h2>
@@ -44,44 +65,26 @@ export function TickLearnDashboard({language,name,data,minderEntry}:{language:Ti
     </div>
     <section aria-labelledby="ticklearn-quick-start">
       <h2 id="ticklearn-quick-start">{copy.quickStart}</h2>
+      {language==='ms'&&<p className="ticklearn-lang-notice">Kuiz, video dan permainan dibuka dalam bahasa Inggeris.</p>}
       <div className="ticklearn-feature-grid">
         {[tickLearnProducts[1],quiz,...tickLearnProducts.slice(2)].map(({key,path,logo,name})=>{
           const [title,description,action] = copy[key];
-          return <article key={key} className="ticklearn-feature">
+          return <a key={key} className="ticklearn-feature" href={tickLearnProductHref(path,language,minderEntry)} aria-labelledby={'learn-title-'+key+' learn-action-'+key}>
             <img src={logo} width={132} height={58} alt={name}/>
-            <h3>{title}</h3>
+            <h3 id={'learn-title-'+key}>{title}</h3>
             <p>{description}</p>
-            <a href={tickLearnProductHref(path,language,minderEntry)} className="ticklearn-dashboard-link">{action}<ArrowRight size={16} aria-hidden="true"/></a>
-          </article>;
+            <span id={'learn-action-'+key} className="ticklearn-dashboard-link">{action}<ArrowRight size={16} aria-hidden="true"/></span>
+          </a>;
         })}
       </div>
     </section>
-    <section aria-labelledby="ticklearn-study-overview">
+    {!!data?.completed&&<section aria-labelledby="ticklearn-study-overview">
       <h2 id="ticklearn-study-overview">{copy.stats}</h2>
-      {data ? <dl className="ticklearn-stat-grid">{stats.map(({label,value,detail})=><div className="ticklearn-stat" key={label}>
+      <dl className="ticklearn-stat-grid">{stats.map(({label,value,detail})=><div className="ticklearn-stat" key={label}>
         <dt>{label}</dt>
         <dd className={value ? undefined : 'ticklearn-stat-empty'}>{value??copy.noData}</dd>
         {detail&&<dd className="ticklearn-stat-detail">{detail}</dd>}
-      </div>)}</dl> : <p role="status">{copy.unavailable}</p>}
-    </section>
-    <section aria-labelledby="ticklearn-recent-practice" className="ticklearn-recent">
-      <div className="ticklearn-recent-heading">
-        <h2 id="ticklearn-recent-practice">{copy.recent}</h2>
-        <a className="ticklearn-dashboard-link" href={quizPage(tikQuizPath('history'))}>{copy.history}</a>
-      </div>
-      {recent ? <>
-        <h3>{recent.title}</h3>
-        <p>{recent.status === 'in_progress' ? copy.inProgress : recent.score === null ? copy.pending : copy.score(recent.score)}</p>
-        <div className="ticklearn-recent-actions">
-          {recent.canRetry&&<a className="ticklearn-dashboard-button" href={quizPage(quizLinkPath(recent.quizId))}>{copy.retry}</a>}
-          {recent.status === 'in_progress'
-            ? <a className="ticklearn-dashboard-button" href={quizPage(tikQuizPath('play',recent.id))}>{copy.resume}</a>
-            : <a className="ticklearn-dashboard-link" href={quizPage(tikQuizPath('results',recent.id))}>{copy.review}</a>}
-        </div>
-      </> : data&&<>
-        <p>{copy.empty}</p>
-        <a className="ticklearn-dashboard-button" href={quizHref}>{copy.first}</a>
-      </>}
-    </section>
+      </div>)}</dl>
+    </section>}
   </div>;
 }

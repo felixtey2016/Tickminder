@@ -30,7 +30,14 @@ async function get(params,as=admin){actor=as;const response=await route.GET(new 
 async function post(data,as=admin){actor=as;const response=await route.POST(new Request('https://invoice.example.test/api/invoices',{method:'POST',headers:{origin:'https://invoice.example.test','content-type':'application/json'},body:JSON.stringify(data)}));return{status:response.status,data:await response.json()};}
 const check=fn=>{fn();checks++;},expect=(r,status,label)=>{check(()=>assert.equal(r.status,status,label+': '+JSON.stringify(r.data)));return r.data;};
 expect(await get({month},null),401,'anonymous denied');expect(await get({month},teacher),403,'teacher denied');expect(await post({action:'generate',studentId:other,month,operationId:op()}),404,'foreign stable student identity denied');
+expect(await get({month,view:'batch'}),403,'invoice creation alone does not grant access to the fee list');
+const previewBatch=expect(await get({month,view:'batch'},owner),200,'monthly run');
+check(()=>assert(previewBatch.items.some(i=>i.studentId===monthlyStudent&&i.totalCents===15000&&i.scope==='monthly')));
+check(()=>assert(!previewBatch.items.some(i=>i.studentId===other)));
+expect(await post({action:'generate',studentId:monthlyStudent,month,operationId:op(),billingScope:'monthly',batchTotalCents:1},owner),409,'stale preview total rejected');
 const generated=expect(await post({action:'generate',studentId:first,month,operationId:op()}),200,'invoice-only administrator can generate without fees.view'),id=generated.invoiceId;
+const refreshedBatch=expect(await get({month,view:'batch'},owner),200,'preview after old-style invoice');
+check(()=>assert(!refreshedBatch.items.some(i=>i.studentId===first)));
 const duplicate=expect(await post({action:'generate',studentId:first,month,operationId:op()}),200,'repeated generation uses same invoice');check(()=>assert.equal(duplicate.invoiceId,id));
 let detail=expect(await get({id}),200,'detail');check(()=>assert.equal(detail.invoice.totalCents,6000));check(()=>assert.equal(detail.invoice.lessonCount,1));check(()=>assert.equal(detail.review.blockers.length,0));
 const monthlyGenerated=expect(await post({action:'generate',studentId:monthlyStudent,month,operationId:op()}),200,'monthly aggregate draft'),monthlyDocument=expect(await get({id:monthlyGenerated.invoiceId}),200,'monthly source details').invoice;

@@ -11,7 +11,7 @@ export function installErrorDialogs(){
   // Native dialogs stay above Safari's file picker return, native invoice
   // previews and nested form dialogs without competing focus traps.
   window.alert(messages.join('\n\n'));
-  const field=focusAfter;focusAfter=null;if(field?.isConnected)requestAnimationFrame(()=>{field.focus({preventScroll:true});field.scrollIntoView({block:'center',behavior:'smooth'});});
+  const field=focusAfter;focusAfter=null;if(field?.isConnected)requestAnimationFrame(()=>{field.focus({preventScroll:true});field.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});});
  };
  const queue=(value:string)=>{const message=actionFailureMessage(new Error(value)).trim().slice(0,6000);if(!message||delivered.has(message))return;pending.add(message);if(timer===undefined)timer=window.setTimeout(flush,30);};
  const receive=(event:Event)=>{const detail=(event as CustomEvent<ActionToast>).detail;if(detail?.kind==='error')queue(detail.message);};
@@ -28,6 +28,7 @@ export function installErrorDialogs(){
  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['role','class','hidden','aria-hidden']});
  const invalid=(event:Event)=>{
   const input=event.target;if(!(input instanceof HTMLInputElement||input instanceof HTMLSelectElement||input instanceof HTMLTextAreaElement))return;
+  if(input.form?.dataset.fieldFeedback==='inline')return;
   event.preventDefault();if(focusAfter)return;focusAfter=input;
   const label=input.labels?.[0]?.cloneNode(true) as Element|undefined;label?.querySelectorAll('input,select,textarea,small,button').forEach(n=>n.remove());
   const name=input.getAttribute('aria-label')||label?.textContent?.trim()||'';

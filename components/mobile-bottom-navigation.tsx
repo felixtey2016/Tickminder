@@ -1,10 +1,11 @@
 'use client';
 import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {MoreHorizontal,type LucideIcon} from 'lucide-react';
+import {moveNavigationFocus} from './navigation-keys';
 import './mobile-bottom-navigation.css';
 
 export type MobileNavigationItem={value:string;label:string;Icon:LucideIcon;badge?:ReactNode};
-type Props={items:MobileNavigationItem[];active:string;onNavigate:(value:string)=>void;onMore?:()=>void;moreLabel?:string;ariaLabel?:string;hidden?:boolean;primary?:boolean};
+type Props={items:MobileNavigationItem[];active:string;onNavigate:(value:string)=>void;onMore?:()=>void;moreLabel?:string;ariaLabel?:string;hidden?:boolean;primary?:boolean;railLinks?:ReactNode};
 // Selection panels hide navigation while open; restoring focus to their select must not keep it hidden.
 const EDITABLE='input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,[contenteditable="true"]';
 // These are active work surfaces, rather than every form used for list filters.
@@ -18,7 +19,7 @@ function rendered(element:Element){
  const style=getComputedStyle(element);return style.display!=='none'&&style.visibility!=='hidden'&&style.visibility!=='collapse';
 }
 
-export function MobileBottomNavigation({items,active,onNavigate,onMore,moreLabel,ariaLabel,hidden=false,primary=false}:Props){
+export function MobileBottomNavigation({items,active,onNavigate,onMore,moreLabel,ariaLabel,hidden=false,primary=false,railLinks}:Props){
  const nav=useRef<HTMLElement>(null),explicitHidden=useRef(hidden);explicitHidden.current=hidden;
  const [blocked,setBlocked]=useState(true);
  useEffect(()=>{
@@ -53,8 +54,9 @@ export function MobileBottomNavigation({items,active,onNavigate,onMore,moreLabel
   return()=>{observer?.disconnect();media.removeEventListener('change',reserve);shell.removeAttribute('data-mobile-bottom-nav-visible');shell.removeAttribute('data-primary-nav-layout');shell.style.removeProperty('--mobile-bottom-nav-height');};
  },[visible,primary]);
  const hasMore=!primary&&Boolean(onMore);
- return <nav ref={nav} className={'mobile-bottom-nav'+(primary?' mobile-bottom-nav-primary':'')} aria-label={ariaLabel||moreLabel||'Navigation'} hidden={!visible} data-testid="mobile-bottom-navigation" style={{'--mobile-nav-columns':items.length+(hasMore?1:0)} as CSSProperties}>
+ return <nav ref={nav} onKeyDown={event=>moveNavigationFocus(event,event.currentTarget,primary&&window.matchMedia(PRIMARY_RAIL_QUERY).matches)} className={'mobile-bottom-nav'+(primary?' mobile-bottom-nav-primary':'')} aria-label={ariaLabel||moreLabel||'Navigation'} hidden={!visible} data-testid="mobile-bottom-navigation" style={{'--mobile-nav-columns':items.length+(hasMore?1:0)} as CSSProperties}>
   {items.map(({value,label,Icon,badge})=><button key={value} type="button" data-testid={'mobile-nav-'+value} aria-current={active===value?'page':undefined} onClick={()=>onNavigate(value)}><span className="mobile-nav-icon"><Icon size={22} aria-hidden="true"/>{badge&&<span className="mobile-nav-badge">{badge}</span>}</span><span>{label}</span></button>)}
+  {primary&&railLinks}
   {hasMore&&<button type="button" data-testid="mobile-nav-more" aria-current={active==='more'?'page':undefined} onClick={onMore}><MoreHorizontal size={22} aria-hidden="true"/><span>{moreLabel}</span></button>}
  </nav>;
 }

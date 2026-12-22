@@ -81,6 +81,14 @@ function restoreInMemory(data) {
       if (!files.length) throw new Error(`Missing migration ${prefix}`);
       for(const file of files)db.exec(readFileSync(resolve(projectRoot, 'drizzle', file), 'utf8'));
     }
+    // v42 exports can predate or include the two tier columns from 0076.
+    // Match the two supported layouts only in this empty, in-memory verifier.
+    // Keep the strict per-table comparison below, including unknown columns.
+    if (version === 42 && data.tables.accounts.columns.includes('ticklearn_tier')) {
+      if (!data.tables.quizzes.columns.includes('ticklearn_free')) throw new Error('Incomplete v42 tier columns');
+      db.exec("ALTER TABLE accounts ADD COLUMN ticklearn_tier TEXT NOT NULL DEFAULT 'free' CHECK (ticklearn_tier IN ('free','premium'))");
+      db.exec("ALTER TABLE quizzes ADD COLUMN ticklearn_free INTEGER NOT NULL DEFAULT 0 CHECK (ticklearn_free IN (0,1))");
+    }
     if(version>=9)db.exec('DELETE FROM tuition_groups');
     if(version>=18)db.exec('DELETE FROM academic_catalogues');
     for(const sql of external.tables)db.exec(sql);

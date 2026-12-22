@@ -1,9 +1,10 @@
+import {tickLearnStudyOrigin} from './ticklearn-routes';
 import type {WatchVideo} from './watch-preview-video';
 import {escapeWatchHtml as escapeHtml, watchPlaylistMarkup, type PlaylistSection} from './watch-playlists-page';
 import {watchPersonalMarkup, watchPersonalMenu, watchVideoSocialMarkup, type WatchPersonalSection} from './watch-social-page';
 import {watchPreviewBranding} from './watch-preview-config';
 import {tickLearnFreeDailyVideoLimit} from './ticklearn-free';
-import {tickLearnNavStyles,tickLearnSessionScript,tickLearnNavItems,tickMinderReturnItem} from './ticklearn-navigation';
+import {tickLearnHomeLabel,tickLearnNavStyles,tickLearnSessionScript,tickLearnDestinations,tickMinderReturnItem} from './ticklearn-navigation';
 
 import {preferencesCopy,preferencesLanguageNames} from './ticklearn-preferences';
 import type {TickMinderEntry} from './ticklearn-routes';
@@ -25,10 +26,12 @@ function icon(name: keyof typeof symbols) {
 
 export function watchPreviewPage(language: Language, managementUrl: string, entryPath: string, catalogUrl: string, theme: 'light' | 'dark' | null, video: WatchVideo | null | undefined, options: PlaylistSection & {canEditVideos: boolean; tierControls?:boolean; params: URLSearchParams; personal: WatchPersonalSection|null; name: string; freeQuota?: {remaining?: number; blocked: boolean; unlimited?: boolean}; learning?:boolean; minderEntry?:TickMinderEntry}) {
   const t = (zh: string, en: string) => language === 'zh' ? zh : en;
-  const management = escapeHtml(managementUrl);
+  const navLanguage=options.learning && language==='en' && options.params.get('learnLang')==='ms'?'ms':language;
+  const management = escapeHtml(navLanguage==='ms'&&managementUrl.startsWith(tickLearnStudyOrigin+'/ticklearn/study')
+    ? managementUrl.replace(/([?&])lang=en\b/,'$1lang=ms') : managementUrl);
   const preferences = preferencesCopy[language];
-  const back = tickMinderReturnItem(language,options.minderEntry);
-  const backLabel = escapeHtml(back?.name??t('返回','Back'));
+  const back = tickMinderReturnItem(navLanguage,options.minderEntry);
+  const backLabel = escapeHtml(back?.name??tickLearnHomeLabel(navLanguage));
   const dailyLimit = tickLearnFreeDailyVideoLimit;
   const remaining = options.freeQuota?.remaining;
   const blocked = options.freeQuota?.blocked;
@@ -40,6 +43,7 @@ export function watchPreviewPage(language: Language, managementUrl: string, entr
   const from = options.params.get('from');
   if (from) browsingParams.set('from', from);
   if (options.learning) browsingParams.set('learn','1');
+  if (navLanguage==='ms') browsingParams.set('learnLang','ms');
   if (options.minderEntry) browsingParams.set('minderFrom', options.minderEntry);
   const playlistPath = base + '/playlists';
   const menu = `<nav class="watch-section-nav" aria-label="${t('视频库菜单','Library navigation')}">
@@ -59,17 +63,17 @@ export function watchPreviewPage(language: Language, managementUrl: string, entr
  <meta name="color-scheme" content="light dark">
  <title>${catalog || options.personal ? 'TickPlay' : (playlistPage ? escapeHtml(playlistTitle) : title) + ' · TickPlay'}</title>
  <link rel="icon" href="${watchPreviewBranding.favicon}" type="image/png" sizes="64x64">
- <link rel="stylesheet" href="/watch-preview.css?v=center-pagination">
+ <link rel="stylesheet" href="/watch-preview.css?v=interaction-a7b">
  <link rel="stylesheet" href="${tickLearnNavStyles}">
  <script defer src="${tickLearnSessionScript}"></script>
- <script defer src="/watch-preview.js?v=preferences-menu"></script>
+ <script defer src="/watch-preview.js?v=interaction-a7b"></script>
  ${playlistPage && options.canEditPlaylists ? '<script defer src="/watch-playlists.js?v=2"></script>' : ''}
  ${(video && !blocked) || options.personal ? '<script defer src="/watch-social.js?v=1"></script>' : ''}
  ${playlistPage ? '<script defer src="/watch-more.js?v=1"></script>' : ''}
 </head>
 <body${options.learning?' class="ticklearn-app-view"':''}>
  ${options.learning?`<nav class="ticklearn-product-nav" aria-label="TickLearn">
-  ${tickLearnNavItems(language,options.minderEntry).map(({key,name,href,logo})=>`<a href="${escapeHtml(href)}" ${key==='play'?'aria-current="page"':''}>${logo?`<img class="${key==='home'?'ticklearn-nav-home':''}" src="${logo}" width="100" height="38" alt="">`:`<span class="ticklearn-nav-settings">${icon('settings')}</span>`}<span>${name}</span></a>`).join('')}
+  ${tickLearnDestinations(navLanguage,options.minderEntry).map(({key,name,href,mark,shortName})=>`<a data-product="${key}" href="${escapeHtml(href)}" aria-label="${escapeHtml(name)}" ${key==='play'?'aria-current="page"':''}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="${mark}"/></svg><span class="learn-nav-label">${escapeHtml(name)}</span><span class="learn-nav-abbr">${escapeHtml(shortName)}</span></a>`).join('')}
  </nav>`:''}
  <header class="watch-bar">
   <div class="watch-bar-inner" data-view="${catalog ? 'catalog' : 'video'}">
@@ -77,7 +81,7 @@ export function watchPreviewPage(language: Language, managementUrl: string, entr
     <img src="${watchPreviewBranding.logo}" alt="TickPlay" width="1370" height="552">
    </a>
    ${catalog ? `<form id="search-form" class="search-field" role="search">
-    ${icon('search')}<input id="search" type="search" maxlength="120"
+    ${icon('search')}<input id="search" type="search" maxlength="120" enterkeyhint="search"
      placeholder="${t('搜索视频、科目或章节', 'Search videos, subjects or chapters')}"
      aria-label="${t('搜索视频', 'Search videos')}" autocomplete="off">
    </form>` : ''}
@@ -100,7 +104,7 @@ export function watchPreviewPage(language: Language, managementUrl: string, entr
       </fieldset>
      </div>
     </dialog>
-    ${options.learning?`<span class="ticklearn-back-slot"><a class="ticklearn-back-button${back?' ticklearn-back-button--minder':''}" href="${back ? escapeHtml(back.href) : management}" aria-label="${backLabel}" title="${backLabel}">${icon('back')}${back?`<span>${backLabel}</span>`:''}</a></span>`:
+    ${options.learning?`<span class="ticklearn-back-slot"><a class="ticklearn-back-button${back?' ticklearn-back-button--minder':''}" href="${back ? escapeHtml(back.href) : management}" aria-label="${backLabel}" title="${backLabel}">${icon('back')}${back?`<span>${backLabel}</span>`:`<span class="ticklearn-back-caption">${backLabel}</span>`}</a></span>`:
 `<a class="back-link" href="${management}">${icon('back')}<span>${t('返回 Tickminder','Back to Tickminder')}</span></a>`}
    </div>
   </div>
@@ -124,13 +128,33 @@ export function watchPreviewPage(language: Language, managementUrl: string, entr
     </div>
     <button type="button" class="filter-button" id="show-filters" aria-controls="filter-panel" aria-expanded="false">${icon('filter')}${t('筛选','Filters')}<span id="filter-count" hidden></span></button>
    </div>
+   <dialog id="watch-filter-sheet" class="watch-filter-sheet" aria-labelledby="watch-filter-title">
+    <div class="watch-filter-head">
+     <h2 id="watch-filter-title">${t('筛选','Filters')}</h2>
+     <button type="button" class="icon-button" id="close-watch-filters" aria-label="${t('关闭','Close')}"><span aria-hidden="true">×</span></button>
+    </div>
+    <div class="watch-filter-scroll"></div>
+    <div class="watch-filter-actions">
+     <button type="button" id="view-watch-results" class="primary-button">${t('查看结果','View results')}</button>
+    </div>
+   </dialog>
    <div id="filter-panel" class="filter-panel" hidden>
+    <p id="watch-filter-status" role="status" class="muted" hidden></p>
+    <button type="button" class="quiet-button" id="retry-filters" hidden>${t('重试加载筛选项','Retry filters')}</button>
     <div id="filter-fields"></div>
     <button type="button" id="clear-filters" class="quiet-button">${t('清除筛选','Clear filters')}</button>
    </div>
    <div class="results-heading"><h2>${t('视频','Videos')}</h2><p id="result-count" class="muted" role="status"></p></div>
    <p id="notice" class="notice" role="status" hidden></p>
    <div id="video-grid" class="video-grid" data-entry="${escapeHtml(entryPath)}" aria-busy="true"></div>
+   <div id="catalog-pending">
+    <p role="status" class="muted">${t('正在加载视频…','Loading videos…')}</p>
+    <div class="video-grid" aria-hidden="true"><span></span><span></span><span></span></div>
+   </div>
+   <div id="catalog-failure" hidden>
+    <div role="alert"><strong>${t('视频未能加载','Could not load videos')}</strong><p id="catalog-reason"></p></div>
+    <button type="button" data-recovery="videos" id="retry-catalog" class="quiet-button">${t('重试','Try again')}</button>
+   </div>
    <nav id="catalog-pages" class="catalog-pages" aria-label="${t('视频分页','Video pages')}" hidden>
     <a id="previous-page" class="quiet-button">${t('‹ 上一页','‹ Previous')}</a>
     <a id="next-page" class="quiet-button">${t('加载更多','Load more')}</a>

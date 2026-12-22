@@ -56,22 +56,16 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
   const [invitedGroup,setInvitedGroup]=useState("");
   const [googleSignup,setGoogleSignup]=useState<GoogleLogin|null>(null);
   const googleButton=useRef<HTMLDivElement>(null),inFlight=useRef(false),alive=useRef(true);
-  const readLanguage=useCallback(()=>{
-    const query=new URLSearchParams(window.location.search);
-    const legacyView=query.get('view');
-    return readBrowserLanguagePreference(quizPath||legacyView==='quizzes'||legacyView==='quizBank'?query.get('lang'):undefined);
-  },[quizPath]);
+  const readLanguage=useCallback(()=>readBrowserLanguagePreference(new URLSearchParams(window.location.search).get('lang')),[]);
   const acceptAuth=useCallback((next:SchedulerAuth)=>{
     if(!next.account){setClientGroup(null);const preference=readLanguage();setLanguage(preference);setLanguageState(preference);}
     setAuth(next);
   },[readLanguage]);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(installPrivateReadEvents,[]);
-  const authRef=useRef(auth);authRef.current=auth;
   const legacyView = ready ? new URLSearchParams(window.location.search).get('view') : null;
   const quizDestination = quizPath || (legacyView === 'quizzes' || legacyView === 'quizBank' ? '/quizzes/bank' : undefined);
-  const quizOwnsSession = useRef(false);
-  quizOwnsSession.current = Boolean(quizDestination && quizAccountReady(auth?.account));
+  const quizOwnsSession = Boolean(quizDestination && quizAccountReady(auth?.account));
   const isTickLearnOnly = auth?.account?.role === 'learner' && !quizDestination;
   const quizNeedsLogin = Boolean(quizDestination && auth && !auth.account);
   useEffect(() => {
@@ -79,13 +73,19 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
     const destination = quizPath ? window.location.href : new URL(quizDestination, window.location.origin);
     window.location.replace(tickLearnAuthLink(destination, language));
   }, [quizDestination, quizNeedsLogin, quizPath, language, ready]);
-  useEffect(()=>{const refresh=()=>{if(authRef.current?.account&&!quizOwnsSession.current)return;void readClientAuth().then(next=>{if(alive.current)acceptAuth(next);}).catch(error=>{if(alive.current&&!(error instanceof PrivateReadInvalidatedError))setMessage(alertActionFailure(error));});};window.addEventListener('timelyo:auth-refresh',refresh);return()=>window.removeEventListener('timelyo:auth-refresh',refresh);},[acceptAuth]);
-  useEffect(()=>{const next=readLanguage();setLanguage(next);setLanguageState(next);setReady(true);},[readLanguage]);
+  useEffect(()=>{const refresh=()=>{if(auth?.account&&!quizOwnsSession)return;void readClientAuth().then(next=>{if(alive.current)acceptAuth(next);}).catch(error=>{if(alive.current&&!(error instanceof PrivateReadInvalidatedError))setMessage(alertActionFailure(error));});};window.addEventListener('timelyo:auth-refresh',refresh);return()=>window.removeEventListener('timelyo:auth-refresh',refresh);},[acceptAuth,auth?.account,quizOwnsSession]);
+  useEffect(()=>{const next=readLanguage();setLanguage(next);},[readLanguage]);
   useEffect(()=>{
-    const controller=new AbortController();setMessage("");
-    void readClientAuth(controller.signal).then(next=>{if(!controller.signal.aborted)acceptAuth(next);}).catch(error=>{if(!controller.signal.aborted&&!(error instanceof PrivateReadInvalidatedError))setMessage(alertActionFailure(error));});
+    const controller=new AbortController();
+    void readClientAuth(controller.signal).then(next=>{
+      if(!controller.signal.aborted){setLanguageState(readLanguage());acceptAuth(next);}
+    }).catch(error=>{
+      if(!controller.signal.aborted&&!(error instanceof PrivateReadInvalidatedError)){
+        setLanguageState(readLanguage());setMessage(alertActionFailure(error));
+      }
+    }).finally(()=>{if(!controller.signal.aborted)setReady(true);});
     return()=>controller.abort();
-  },[retry,acceptAuth]);
+  },[retry,acceptAuth,readLanguage]);
   useEffect(()=>{
     if(!auth||auth.account)return;
     const code=new URLSearchParams(location.search).get("group");if(!code)return;
@@ -124,13 +124,19 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
     if(!script){script=document.createElement("script");script.id="timelyo-google-script";script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;document.head.appendChild(script);}
     script.addEventListener("load",setup);return()=>{active=false;script?.removeEventListener("load",setup);};
   },[ready,auth?.account,auth?.clientId,isTickLearnOnly,language,signIn]);
-  function changeLanguage(next:Language){setLanguage(next);setLanguageState(next);rememberLanguagePreference(next);}
+  function changeLanguage(next:Language){setLanguage(next);setLanguageState(next);rememberLanguagePreference(next);
+    const url = new URL(window.location.href);
+    if (!quizDestination && url.searchParams.has("lang")) {
+      url.searchParams.set("lang", next);
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }
   if(!ready||!auth){
     if(!message)return <WorkspaceStartup/>;
-    return <main className="auth-loading"><AuthLanguageSwitcher language={language} change={changeLanguage}/><p role="alert">{message}</p><button type="button" onClick={()=>setRetry(value=>value+1)}>{t("重试")}</button></main>;
+    return <main className="auth-loading"><AuthLanguageSwitcher language={language} change={changeLanguage}/><p role="alert">{message}</p><button type="button" onClick={()=>{setMessage('');setRetry(value=>value+1);}}>{t("重试")}</button></main>;
   }
   if(quizNeedsLogin)return <WorkspaceStartup/>;
-  if(!auth.account||isTickLearnOnly)return <LoginForm googleButton={googleButton} clientId={auth.clientId} login={(username,password)=>signIn({username,password})} busy={busy} message={message||(isTickLearnOnly?(language==='zh'?'请使用补习账号登录 TickMinder。':'Sign in with your tuition account to use TickMinder.'):'')} language={language} changeLanguage={changeLanguage} invitedGroup={invitedGroup} registration={googleSignup?{submit:contact=>signIn(googleSignup,contact),cancel:()=>{setGoogleSignup(null);setMessage('');}}:undefined}/>;
+  if(!auth.account||isTickLearnOnly)return <LoginForm learningSession={isTickLearnOnly} googleButton={googleButton} clientId={auth.clientId} login={(username,password)=>signIn({username,password})} busy={busy} message={message||(isTickLearnOnly?(language==='zh'?'当前账号可使用 TickLearn，请点上方「进入我的学习」。':'This is a TickLearn account. Choose “Go to my learning” above.'):'')} language={language} changeLanguage={changeLanguage} invitedGroup={invitedGroup} registration={googleSignup?{submit:contact=>signIn(googleSignup,contact),cancel:()=>{setGoogleSignup(null);setMessage('');}}:undefined}/>;
   if(quizDestination && quizAccountReady(auth.account))return <><TickLearnSessionHistory verifySession/><TikQuiz key={workspaceIdentityKey(auth.account)} initialPath={quizDestination} account={auth.account} language={language} changeLanguage={changeLanguage}/></>;
   return <><TickLearnSessionHistory verifySession/><Workspace initialQuizId={initialQuizId} quizPath={quizDestination} initialAuth={auth} onAuthChange={acceptAuth}/></>;
 }

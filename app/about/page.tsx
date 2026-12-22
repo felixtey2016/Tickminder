@@ -83,7 +83,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
         <a href={`/privacy?lang=${language}`}>{text.privacy}<span aria-hidden="true"> →</span></a>
         </div>
       </details>
-      <footer className="public-about-footer">
+      <footer id="contact" tabIndex={-1} className="public-about-footer">
         <div><strong>{BRAND_NAME}</strong><p>{text.operator}: {SERVICE_OPERATOR}</p><p>{text.contact}: <a href={`mailto:${LEGAL_CONTACT}`}>{LEGAL_CONTACT}</a></p></div>
         <nav aria-label={language === "zh" ? "法律文件" : "Legal documents"}><a href={`/privacy?lang=${language}`}>{text.privacy}</a><a href={`/terms?lang=${language}`}>{text.terms}</a></nav>
       </footer>

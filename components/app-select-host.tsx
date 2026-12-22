@@ -1,13 +1,13 @@
 "use client";
 
-import {useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent} from 'react';
+import {useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {Dialog} from 'radix-ui';
 import {Check, Search, X} from 'lucide-react';
 import {getLanguage} from '@/lib/i18n';
 import './app-select-host.css';
 
 type Choice = {node: HTMLOptionElement; index: number; text: string; group: string; disabled: boolean; selected: boolean; value: string};
-type Session = {select: HTMLSelectElement; initialKey: string; keyboard: boolean};
+type Session = {select: HTMLSelectElement; initialKey: string; keyboard: boolean; edge?:'Home'|'End'};
 
 function eligible(target: EventTarget | null): target is HTMLSelectElement {
   return target instanceof HTMLSelectElement && !target.multiple && target.size <= 1 &&
@@ -47,10 +47,10 @@ export function AppSelectHost() {
   const [session,setSession] = useState<Session|null>(null);
   const active = useRef<Session|null>(null);
   useEffect(()=>{
-    const open = (select:HTMLSelectElement,initialKey='',keyboard=false) => {
+    const open = (select:HTMLSelectElement,initialKey='',keyboard=false,edge?:Session['edge']) => {
       if(active.current)return;
       select.focus({preventScroll:true});
-      const next={select,initialKey,keyboard};active.current=next;setSession(next);
+      const next={select,initialKey,keyboard,edge};active.current=next;setSession(next);
     };
     // Cancel the browser picker, but leave the original field visible, focusable and form-associated.
     const down = (event:PointerEvent|MouseEvent) => {if(event.button===0 && eligible(event.target) && !active.current)event.preventDefault();};
@@ -60,14 +60,14 @@ export function AppSelectHost() {
       if(active.current && event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();active.current=null;setSession(null);return;}
       if(active.current || !eligible(event.target) || event.ctrlKey || event.metaKey || (event.altKey && event.key!=='ArrowDown'))return;
       const printable=event.key.length===1 && event.key!==' ';
-      if(['Enter',' ','ArrowDown','ArrowUp','Home','End','F4'].includes(event.key)||printable){event.preventDefault();open(event.target,printable?event.key:'',true);}
+      if(['Enter',' ','ArrowDown','ArrowUp','Home','End','F4'].includes(event.key)||printable){event.preventDefault();open(event.target,printable?event.key:'',true,event.key==='Home'||event.key==='End'?event.key:undefined);}
     };
     // Run after React capture handlers so an enclosing dialog can mark this as an inside click.
     document.addEventListener('pointerdown',down);document.addEventListener('mousedown',down);
     document.addEventListener('click',click,true);window.addEventListener('keydown',key,true);
     return()=>{document.removeEventListener('pointerdown',down);document.removeEventListener('mousedown',down);document.removeEventListener('click',click,true);window.removeEventListener('keydown',key,true);};
   },[]);
-  const close=()=>{active.current=null;setSession(null);};
+  const close=useCallback(()=>{active.current=null;setSession(null);},[]);
   return session ? <SelectPanel session={session} onClose={close}/> : null;
 }
 
@@ -93,8 +93,8 @@ function SelectPanel({session,onClose}:{session:Session;onClose:()=>void}) {
   useLayoutEffect(()=>{
     const place=()=>{
       const viewport=window.visualViewport,top=viewport?.offsetTop || 0,height=viewport?.height || window.innerHeight,width=viewport?.width || window.innerWidth;
-      const mobile=width<=700;
-      if(mobile){setPlacement({mobile,style:{left:viewport?.offsetLeft || 0,width,top:undefined,bottom:Math.max(0,window.innerHeight-top-height),maxHeight:Math.max(150,Math.min(height-12,height*.8))}});return;}
+      const mobile=width<=700 || (height<=500 && width<1024);
+      if(mobile){setPlacement({mobile,style:{left:viewport?.offsetLeft || 0,width,top:undefined,bottom:Math.max(0,window.innerHeight-top-height),maxHeight:Math.max(0,Math.min(height-8, height<420 ? height-12 : height*.8))}});return;}
       const rect=select.getBoundingClientRect(),menuWidth=Math.min(Math.max(rect.width,300),420,width-24);
       const below=height+top-rect.bottom-12,above=rect.top-top-12,up=below<300&&above>below;
       setPlacement({mobile,style:{left:Math.min(Math.max(12,rect.left),width-menuWidth-12),width:menuWidth,top:up?undefined:rect.bottom+6,bottom:up?window.innerHeight-rect.top+6:undefined,maxHeight:Math.max(150,Math.min(520,up?above:below))}});
@@ -110,7 +110,11 @@ function SelectPanel({session,onClose}:{session:Session;onClose:()=>void}) {
       const next=choicesFor(select);
       setChoices(previous=>previous.length===next.length && previous.every((item,i)=>{const other=next[i];return item.node===other.node&&item.index===other.index&&item.text===other.text&&item.value===other.value&&item.group===other.group&&item.disabled===other.disabled&&item.selected===other.selected;})?previous:next);
     };
-    const observer=new MutationObserver(refresh);
+    // Ignore unrelated React commits, including rendering the results of this search.
+    const observer=new MutationObserver(changes=>{
+      if (!select.isConnected || changes.some(change=>select.contains(change.target) ||
+          (change.type==='attributes'&&change.target.contains(select)))) refresh();
+    });
     observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled','hidden','label','value']});
     select.addEventListener('change',refresh);select.form?.addEventListener('reset',onClose);
     refresh();
@@ -134,7 +138,7 @@ function SelectPanel({session,onClose}:{session:Session;onClose:()=>void}) {
     setKeyboardMode(true);
     const inSearch=event.target===search.current;
     if(event.key==='ArrowDown'||event.key==='ArrowUp'||(!inSearch&&(event.key==='Home'||event.key==='End'))){
-      event.preventDefault();const current=enabled.findIndex(choice=>choice.index===activeIndex),delta=event.key==='ArrowUp'?-1:1;
+      event.preventDefault();const current=inSearch?-1:enabled.findIndex(choice=>choice.index===activeIndex),delta=event.key==='ArrowUp'?-1:1;
       const next=event.key==='Home'?enabled[0]:event.key==='End'?enabled.at(-1):current<0?(delta<0?enabled.at(-1):enabled[0]):enabled[(current+delta+enabled.length)%enabled.length];focusChoice(next?.index);
     }else if(inSearch&&event.key==='Enter'){event.preventDefault();const match=enabled.find(choice=>choice.index===currentIndex);if(match)choose(match);}
     else if(!inSearch&&event.key.length===1&&event.key!==' '&&!event.ctrlKey&&!event.metaKey){event.preventDefault();if(searchable){setQuery(event.key);search.current?.focus();}else{focusChoice(enabled.find(choice=>choice.text.toLocaleLowerCase().startsWith(event.key.toLocaleLowerCase()))?.index);}}
@@ -143,19 +147,19 @@ function SelectPanel({session,onClose}:{session:Session;onClose:()=>void}) {
   return <Dialog.Root open onOpenChange={open=>{if(!open)onClose();}}><Dialog.Portal container={select.closest<HTMLDialogElement>('dialog[open]') || undefined}>
     <Dialog.Overlay className={`app-select-overlay${placement.mobile?' is-mobile':''}`}/>
     <Dialog.Content id={id} ref={panel} data-testid="app-select-panel" className={`app-select-panel${placement.mobile?' is-mobile':''}${keyboardMode?' is-keyboard':''}`} style={placement.style} aria-describedby={undefined} onKeyDown={keyboard} onPointerDown={()=>setKeyboardMode(false)}
-      onOpenAutoFocus={event=>{event.preventDefault();if(initialKey&&searchable)search.current?.focus();else{const initial=initialKey?enabled.find(choice=>choice.text.toLocaleLowerCase().startsWith(initialKey.toLocaleLowerCase())):choices.find(choice=>choice.selected&&!choice.disabled);const index=initial?.index ?? enabled[0]?.index;if(index!==undefined)focusChoice(index);else panel.current?.querySelector<HTMLButtonElement>('.app-select-close')?.focus();}}}
+      onOpenAutoFocus={event=>{event.preventDefault();if(initialKey&&searchable)search.current?.focus();else{const initial=initialKey?enabled.find(choice=>choice.text.toLocaleLowerCase().startsWith(initialKey.toLocaleLowerCase())):choices.find(choice=>choice.selected&&!choice.disabled);const index=session.edge==='End'?enabled.at(-1)?.index:session.edge==='Home'?enabled[0]?.index:initial?.index ?? enabled[0]?.index;if(index!==undefined)focusChoice(index);else panel.current?.querySelector<HTMLButtonElement>('.app-select-close')?.focus();}}}
       onCloseAutoFocus={event=>{event.preventDefault();if(select.isConnected&&!select.matches(':disabled'))select.focus({preventScroll:true});}}
       onEscapeKeyDown={event=>{event.stopPropagation();if(event.isComposing||event.keyCode===229)event.preventDefault();}}>
       <div className="app-select-handle" aria-hidden="true"/>
       <div className="app-select-heading"><Dialog.Title>{copy.title}</Dialog.Title><Dialog.Close type="button" className="app-select-close" aria-label={copy.close}><X size={20}/></Dialog.Close></div>
-      {searchable&&<div className="app-select-search"><Search size={19} aria-hidden="true"/><input ref={search} type="search" role="searchbox" aria-label={copy.search} placeholder={copy.search} value={query} onChange={event=>{setQuery(event.target.value);setActiveIndex(-1);}} autoComplete="off" autoCapitalize="none" spellCheck={false}/></div>}
-      <div className="app-select-options" role="listbox" aria-label={copy.title}>
-        {visible.map((choice,i)=><div className="app-select-item" key={choice.index}>
-          {choice.group&&choice.group!==visible[i-1]?.group&&<div className="app-select-group">{choice.group}</div>}
-          <button type="button" role="option" aria-selected={choice.selected} aria-disabled={choice.disabled||undefined} disabled={choice.disabled} tabIndex={choice.index===currentIndex?0:-1} data-option-index={choice.index} className={`app-select-option${choice.selected?' is-selected':''}${i===0&&choice.value===''?' is-all':''}`} onClick={()=>choose(choice)} onFocus={()=>setActiveIndex(choice.index)}><span>{choice.text || '\u00a0'}</span>{choice.selected&&<Check size={21} aria-hidden="true"/>}</button>
+      {searchable&&<div className="app-select-search"><Search size={19} aria-hidden="true"/><input ref={search} type="search" role="searchbox" aria-controls={id+"-results"} aria-label={copy.search} placeholder={copy.search} value={query} onChange={event=>{setQuery(event.target.value);setActiveIndex(-1);}} autoComplete="off" autoCapitalize="none" spellCheck={false}/></div>}
+      <div id={id+"-results"} className="app-select-options" role="listbox" aria-label={copy.title}>
+        {visible.map((choice,i)=><div className="app-select-item" role="presentation" key={choice.index}>
+          {choice.group&&choice.group!==visible[i-1]?.group&&<div className="app-select-group" aria-hidden="true">{choice.group}</div>}
+          <button type="button" role="option" aria-label={choice.group?choice.group+" · "+choice.text:undefined} aria-selected={choice.selected} aria-disabled={choice.disabled||undefined} disabled={choice.disabled} tabIndex={choice.index===currentIndex?0:-1} data-option-index={choice.index} className={`app-select-option${choice.selected?' is-selected':''}${i===0&&choice.value===''?' is-all':''}`} onClick={()=>choose(choice)} onFocus={()=>setActiveIndex(choice.index)}><span>{choice.text || '\u00a0'}</span>{choice.selected&&<Check size={21} aria-hidden="true"/>}</button>
         </div>)}
-        {!visible.length&&<p className="app-select-empty" role="status">{choices.length?copy.empty:copy.none}</p>}
       </div>
+      {!visible.length&&<p className="app-select-empty" role="status">{choices.length?copy.empty:copy.none}</p>}
     </Dialog.Content>
   </Dialog.Portal></Dialog.Root>;
 }

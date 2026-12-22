@@ -57,6 +57,21 @@ async function planDeletion(actor: NonNullable<Awaited<ReturnType<typeof current
       const authority={action:'permanentDelete' as const,expected:target};
       await assertAccountAuthority(actor,id,authority);
       checks.push(accountAuthorityGuard(actor,id,authority));
+      // Login suspension retains the parent link and its financial history.
+      // Bind the plan to the exact grant revisions, including the empty set.
+      // Recheck inside the write batch to close the preview-to-commit gap.
+      if (target.role === "parent") {
+        const grants = `SELECT json_group_array(json_object(
+          'id',g.id,'linkId',g.link_id,'studentId',g.student_id,'active',g.active,
+          'revision',g.revision,'linkRevision',g.link_revision,'operation',g.operation_id
+        )) AS value FROM (SELECT id,link_id,student_id,active,revision,link_revision,operation_id
+          FROM parent_financial_access WHERE group_id=? AND parent_account_id=? ORDER BY id) g`;
+        const state = await first<{value:string}>(grants,groupId,id);
+        if (!state) throw new DeleteError("记录已更新，请重新预览后确认",409);
+        extraSnapshots.push({table:'parent_financial_access',records:JSON.parse(state.value),action:'retain_history'});
+        checks.push(groupStatement(groupId,`SELECT CASE WHEN (${grants})=? THEN 1
+          ELSE json_extract('[]','$[parent_finance_changed') END`).bind(groupId,id,state.value));
+      }
       extraSnapshots.push({table:'accounts',records:[record],action:'disable'});
       deactivatedAt=target.disabledAt||new Date().toISOString();
       statements.push(db.prepare("UPDATE accounts SET disabled_at=? WHERE id=? AND group_id=?").bind(deactivatedAt,id,groupId));
@@ -200,5 +215,5 @@ export async function POST(request: Request) {
     const files=[...new Set(plans.flatMap(p=>p.files))];let cleanupPending=files.length>1;
     for (const file of files.slice(0,1)) {try {await deleteUnreferencedFile(file);} catch(error) {reportUnexpectedError(error,{operation:'file-cleanup',source:'background'});cleanupPending=true;}}
     return NextResponse.json({ok:true,deletedCount:entries.length,...(entries[0].kind==='account'?{deactivatedCount:entries.length,retainedData:true}:{}),warning:cleanupPending?"记录已删除，部分文件清理尚未完成，请联系管理员":undefined});
-  } catch (e) {if(e instanceof UnusedPlanBillingError||e instanceof ClassroomDeletionError||e instanceof CancelledStudentDeletionError)return NextResponse.json({error:e.message},{status:e.status});if(e instanceof Error&&/unused_plan_billing_changed|student_delete_changed|classroom_delete_changed/.test(e.message))return NextResponse.json({error:'记录已更新，请重新预览后确认删除',status:409},{status:409});if(isInvoiceLocked(e))return NextResponse.json({error:invoiceLockedMessage},{status:409});const permissionFailure=adminPermissionFailure(e);if(permissionFailure)return NextResponse.json({error:permissionFailure.error},{status:permissionFailure.status});if(e instanceof AdminAuthorityError)return NextResponse.json({error:e.message},{status:e.status});if(isAdminAuthorityFailure(e))return NextResponse.json({error:'admin.authorityChanged'},{status:409});if(e instanceof Error&&/financial history/i.test(e.message))return NextResponse.json({error:financialHistoryMessage},{status:409});if(!(e instanceof DeleteError))reportUnexpectedError(e,{operation:'api-manage'});return NextResponse.json({error:e instanceof DeleteError?e.message:"删除未能确认，请刷新列表后再试"},{status:e instanceof DeleteError?e.status:503});}
+  } catch (e) {if(e instanceof UnusedPlanBillingError||e instanceof ClassroomDeletionError||e instanceof CancelledStudentDeletionError)return NextResponse.json({error:e.message},{status:e.status});if(e instanceof Error&&/unused_plan_billing_changed|student_delete_changed|classroom_delete_changed|parent_finance_changed/.test(e.message))return NextResponse.json({error:'记录已更新，请重新预览后确认删除',status:409},{status:409});if(isInvoiceLocked(e))return NextResponse.json({error:invoiceLockedMessage},{status:409});const permissionFailure=adminPermissionFailure(e);if(permissionFailure)return NextResponse.json({error:permissionFailure.error},{status:permissionFailure.status});if(e instanceof AdminAuthorityError)return NextResponse.json({error:e.message},{status:e.status});if(isAdminAuthorityFailure(e))return NextResponse.json({error:'admin.authorityChanged'},{status:409});if(e instanceof Error&&/financial history/i.test(e.message))return NextResponse.json({error:financialHistoryMessage},{status:409});if(!(e instanceof DeleteError))reportUnexpectedError(e,{operation:'api-manage'});return NextResponse.json({error:e instanceof DeleteError?e.message:"删除未能确认，请刷新列表后再试"},{status:e instanceof DeleteError?e.status:503});}
 }

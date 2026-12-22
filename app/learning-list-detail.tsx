@@ -37,6 +37,7 @@ export function LearningListDetail<T extends RecordItem>({ items, detailItems=it
   const [selectedId, setSelectedId, replaceSelectedId] = usePageHistoryState(`learning.detail:${historyKey}`, "");
   const [visitedIds, setVisitedIds] = useState<string[]>([]);
   const selected = detailItems.find(item => item.id === selectedId);
+  const visibleIndex = selected ? items.findIndex(item => item.id === selected.id) : -1;
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLElement>(null);
   const returnScroll = useRef(0);
@@ -82,7 +83,7 @@ export function LearningListDetail<T extends RecordItem>({ items, detailItems=it
   }
   if (!items.length&&!selected) return <>{empty}</>;
   return <div className={`learning-browser${selected ? " has-selection" : ""}`}>
-    <div className="learning-browser-list" ref={listRef} aria-label={learningLabel("内容列表", "Content list")}>
+    <div className="learning-browser-list" ref={listRef} role="group" aria-label={learningLabel("内容列表", "Content list")}>
       {items.map(item => {
         const row = summary(item);
         return <button type="button" className="learning-browser-row" key={item.id} data-record-id={item.id} aria-pressed={selected?.id === item.id} aria-controls={detailId} onClick={() => select(item.id)}>
@@ -93,7 +94,13 @@ export function LearningListDetail<T extends RecordItem>({ items, detailItems=it
       })}
     </div>
     <section id={detailId} ref={detailRef} tabIndex={-1} hidden={!selected} className="learning-browser-detail" aria-label={selected?.title || learningLabel("内容详情", "Content details")}>
-      {selected && <div className="learning-browser-detail-nav"><Button type="button" size="sm" variant="ghost" onClick={back}><ArrowLeft size={16}/>{learningLabel("返回列表", "Back to list")}</Button></div>}
+      {selected && <div className="learning-browser-detail-nav"><Button type="button" size="sm" variant="ghost" onClick={back}><ArrowLeft size={16}/>{learningLabel("返回列表", "Back to list")}</Button>
+        {visibleIndex >= 0 && items.length > 1 && <div className="learning-stepper" role="group" aria-label={learningLabel("浏览当前列表", "Browse this list")}>
+          <Button type="button" variant="outline" aria-label={learningLabel("上一项", "Previous item")} disabled={!visibleIndex} onClick={() => select(items[visibleIndex - 1].id)}><ChevronRight aria-hidden="true" size={17} style={{transform:"rotate(180deg)"}}/></Button>
+          <span role="status" aria-atomic="true">{visibleIndex + 1} / {items.length}</span>
+          <Button type="button" variant="outline" aria-label={learningLabel("下一项", "Next item")} disabled={visibleIndex + 1 >= items.length} onClick={() => select(items[visibleIndex + 1].id)}><ChevronRight aria-hidden="true" size={17}/></Button>
+        </div>}
+      </div>}
       {detailItems.filter(item => visitedIds.includes(item.id) || item.id === selectedId).map(item => <div key={item.id} hidden={item.id !== selected?.id}>{renderDetail(item)}</div>)}
     </section>
   </div>;

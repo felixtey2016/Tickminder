@@ -15,12 +15,12 @@ import './parents.css';
 import './parent-home.css';
 
 type OpenTarget=Omit<ParentWorkspaceTarget,'targetId'>;
-type ParentHomeProps={name:string;studyLinks?:ReactNode;onOpen:(target:OpenTarget)=>void;onNotifications:()=>void;onAuthorityLost?:()=>void};
+type ParentHomeProps={name:string;shortcuts?:ReactNode;studyLinks?:ReactNode;onOpen:(target:OpenTarget)=>void;onNotifications:()=>void;onAuthorityLost?:()=>void};
 const currentDay=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10);
 const lessonDay=(value:string)=>new Date(Date.parse(value)+8*3600000).toISOString().slice(0,10);
 const money=(cents:number)=>new Intl.NumberFormat(getLanguage()==='zh'?'zh-CN':'en-MY',{style:'currency',currency:'MYR',minimumFractionDigits:2}).format(cents/100);
 
-export default function ParentHome({name,studyLinks,onOpen,onNotifications,onAuthorityLost}:ParentHomeProps){
+export default function ParentHome({name,studyLinks,shortcuts,onOpen,onNotifications,onAuthorityLost}:ParentHomeProps){
  const [date,setDate]=useState(currentDay),[version,setVersion]=useState(0),[childrenPage,setChildrenPage]=useState(1),[lessonsPage,setLessonsPage]=useState(1);
  const refresh=useCallback(()=>{const today=currentDay();if(today!==date){setDate(today);setLessonsPage(1);}setVersion(value=>value+1);},[date]);
  useParentFocusReload(refresh,60000);
@@ -33,7 +33,7 @@ export default function ParentHome({name,studyLinks,onOpen,onNotifications,onAut
    <div><h1 title={PH('greeting').replace('{name}',name)}>{PH('greeting').replace('{name}',name)}</h1><p className="parents-muted">{parentDate(date+'T00:00:00+08:00')} · GMT+8</p></div>
    <Button type="button" variant="outline" disabled={loading} onClick={refresh}>{PR('refresh')}</Button>
   </section>
-  {studyLinks}
+  {shortcuts}
   <ParentLoadState loading={loading} failed={failed} onRetry={refresh}>{data&&<>
    {!data.summary.totalChildren?<section className="panel parent-home-empty"><h2>{PR('noChildren')}</h2><p className="parents-muted">{PR('noChildrenHint')}</p></section>:<>
     <details className="parent-compact-disclosure parent-home-children"><summary><strong><UsersRound size={20} aria-hidden="true"/>{PH('children')}<span className="home-compact-count">{data.children.total}</span></strong></summary><div className="parent-compact-disclosure-body"><div className="parent-home-child-grid">{data.children.items.map(child=><article className="parent-home-child" key={child.studentId}><div><h3>{child.student}</h3><p className="parents-muted">{[child.syllabusName,child.grade].filter(Boolean).join(' · ')||PH('basicUnknown')}</p></div><Button type="button" variant="outline" onClick={()=>onOpen({view:'calendar',studentId:child.studentId,month:date.slice(0,7),date,childPage:data.children.page})} aria-label={PH('viewCourses')+' · '+child.student}>{PH('viewCourses')}<ArrowRight size={16} aria-hidden="true"/></Button></article>)}</div><ParentPagination page={data.children.page} pages={data.children.pages} disabled={loading} onChange={setChildrenPage}/></div></details>
@@ -48,5 +48,6 @@ export default function ParentHome({name,studyLinks,onOpen,onNotifications,onAut
     </div></section>
    </>}
   </>}</ParentLoadState>
+  {studyLinks&&<section className="home-study-launcher"><h2>{getLanguage()==='zh'?'自主学习':'Independent study'}</h2>{studyLinks}</section>}
  </div>;
 }

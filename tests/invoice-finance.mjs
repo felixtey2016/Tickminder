@@ -18,11 +18,11 @@ function account(id,role='admin',groupId=gid,email=id+'@finance.example.test'){c
 const owner=account('finance-owner','admin',gid,'owner@finance.example.test'),admin=account('finance-admin'),teacher=account('finance-teacher','teacher'),student=account('finance-student','student'),outsider=account('finance-outsider','admin',foreign);
 const grants=['invoices.view','invoices.adjust','invoices.void','payments.view','payments.record','payments.reverse','payments.refund'];
 function grant(values){sqlite.prepare("INSERT INTO admin_permission_profiles(group_id,account_id,revision,grants_json,origin,updated_at) VALUES(?,?,1,?,'new',?) ON CONFLICT(group_id,account_id) DO UPDATE SET grants_json=excluded.grants_json,revision=revision+1").run(gid,admin.id,JSON.stringify(values),now);}grant(grants);
-function invoice(id,total=10000,groupId=gid,issued=true){
+function invoice(id,total=10000,groupId=gid,issued=true,scope='all'){
  const name='Student '+id;sqlite.prepare('INSERT INTO students(group_id,name,name_key,created_at) VALUES(?,?,?,?)').run(groupId,name,name.toLowerCase(),now);
  const sid=sqlite.prepare('SELECT id FROM billing_students WHERE group_id=? AND student_name=?').get(groupId,name).id;
  const document={...render.sampleInvoiceDocument(settings.defaultInvoiceSettings('Example Institution')),id,groupId,studentId:sid,student:{id:sid,name,syllabus:null,grade:null},month:'2026-10',status:issued?'issued':'draft',revision:1,number:issued?'INV-'+id:null,issuedAt:issued?now:null,createdAt:now,updatedAt:now,totalCents:total,subtotalCents:total,discountCents:0};
- sqlite.prepare("INSERT INTO invoices(id,group_id,student_id,month,status,revision,number,issued_at,created_at,updated_at,created_by,due_date,currency,source_hash,source_basis_json,adjustment_basis_json,document_json,total_cents) VALUES(?,?,?,?,?,1,?,?,?,?,?,'2026-11-01','MYR','fixture','{}','[]',?,?)").run(id,groupId,sid,'2026-10',document.status,document.number,document.issuedAt,now,now,owner.id,JSON.stringify(document),total);return document;
+ sqlite.prepare("INSERT INTO invoices(id,group_id,student_id,month,billing_scope,status,revision,number,issued_at,created_at,updated_at,created_by,due_date,currency,source_hash,source_basis_json,adjustment_basis_json,document_json,total_cents) VALUES(?,?,?,?,?,?,1,?,?,?,?,?,'2026-11-01','MYR','fixture','{}','[]',?,?)").run(id,groupId,sid,'2026-10',scope,document.status,document.number,document.issuedAt,now,now,owner.id,JSON.stringify(document),total);return document;
 }
 const original=invoice('invoice-a'),other=invoice('invoice-b',8000),draft=invoice('draft',9000,gid,false),foreignInvoice=invoice('foreign',10000,foreign);
 const frozen=sqlite.prepare('SELECT document_json FROM invoices WHERE id=?').get(original.id).document_json;
@@ -80,4 +80,35 @@ const paged=invoice('paged',10000);for(let revision=0;revision<23;revision++)exp
 const firstAudit=sqlite.prepare("SELECT before_json,after_json FROM audit WHERE action='invoice.finance.recordPayment' AND json_extract(after_json,'$.eventId')=?").get(first.eventId),beforeAudit=JSON.parse(firstAudit.before_json),afterAudit=JSON.parse(firstAudit.after_json);check(()=>assert.equal(beforeAudit.status,'unpaid'));check(()=>assert.equal(beforeAudit.totalCents,10000));check(()=>assert.equal(afterAudit.status,'partially_paid'));check(()=>assert.equal(afterAudit.amountCents,3000));check(()=>assert.equal(afterAudit.number,first.number));check(()=>assert.equal(afterAudit._audit.actorName,admin.name));check(()=>assert(afterAudit._audit.objectName.includes(original.student.name)&&afterAudit._audit.objectName.includes(original.number)));check(()=>assert(!JSON.stringify(afterAudit).includes('Internal private note')));
 grant([...grants,'audit.view']);const auditRoute=(await load('app/api/audit-history/route.ts')).module;actor=admin;const safeAuditResponse=await auditRoute.GET(new Request('https://finance.example.test/api/audit-history?action=invoice.finance.recordPayment&pageSize=100')),safeAudit=await safeAuditResponse.json();check(()=>assert.equal(safeAuditResponse.status,200));const paymentHistory=safeAudit.entries.find(entry=>entry.id===sqlite.prepare("SELECT id FROM audit WHERE action='invoice.finance.recordPayment' AND json_extract(after_json,'$.eventId')=?").get(first.eventId).id);check(()=>assert(paymentHistory.beforeSummary.some(field=>field.field==='status'&&field.value==='unpaid')));check(()=>assert(paymentHistory.afterSummary.some(field=>field.field==='number'&&field.value===first.number)));check(()=>assert.equal('after' in paymentHistory,false));
 check(()=>assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]));check(()=>assert.equal(sqlite.prepare('PRAGMA integrity_check').get().integrity_check,'ok'));
+grant(grants);
+const familyA=invoice('family-a',20000,gid,true,'monthly'),familyB=invoice('family-b',18000,gid,true,'monthly');
+const bank={action:'allocateTransfer',reference:'EFT-A7',method:'bank_transfer',paidAt:now,confirmed:true,amountCents:35000,allocations:[{invoiceId:familyA.id,revision:0,amountCents:20000},{invoiceId:familyB.id,revision:0,amountCents:15000}]};
+const countBank=()=>sqlite.prepare("SELECT count(*) AS n FROM invoice_payments WHERE reference='EFT-A7'").get().n;
+for(const who of [teacher,student,outsider])expect(await post(bank,who),403,'staff access');
+expect(await post({...bank,confirmed:false}),400,'must confirm');
+expect(await post({...bank,amountCents:36000}),400,'unassigned difference');
+expect(await post({...bank,amountCents:40000,allocations:[bank.allocations[0],bank.allocations[0]]}),400,'duplicate invoice');
+for(const change of [{invoiceId:foreignInvoice.id},{invoiceId:original.id},{revision:1}])
+ expect(await post({...bank,allocations:[bank.allocations[0],{...bank.allocations[1],...change}]}),409,'wrong school, scope or revision');
+beforeBatch=()=>grant(['invoices.view','payments.view']);
+expect(await post(bank),409,'permission lost during payment');grant(grants);
+sqlite.exec(`CREATE TEMP TRIGGER test_revoked_child BEFORE INSERT ON invoice_finance_operations
+ WHEN json_extract(NEW.result_json,'$.invoiceId')='family-b' BEGIN SELECT RAISE(IGNORE); END;`);
+expect(await post(bank),409,'entire batch aborted');sqlite.exec('DROP TRIGGER test_revoked_child');
+check(()=>assert.equal(countBank(),0));
+const receipts=expect(await post(bank),200,'split').receipts;
+check(()=>assert.equal(receipts.length,2));
+check(()=>assert.equal(countBank(),2));
+assert.equal(expect(await get({invoiceId:familyB.id}),200,'balance').remainingCents,3000);
+assert.equal(expect(await get({invoiceId:familyA.id}),200,'balance').remainingCents,0);
+assert.deepEqual(expect(await post({...bank,reference:' eft-a7 '}),200,'retry after timeout').receipts,receipts);
+expect(await post({...bank,notes:'different'}),409,'conflicting reuse');
+expect(await post({action:'recordPayment',invoiceId:familyB.id,revision:1,amountCents:500,paidAt:now,method:'bank_transfer',reference:'EFT-A7',operationId:op()}),409,'do not enter again via single invoice');
+check(()=>assert.equal(countBank(),2));
+const matches=expect(await post({action:'checkBankReferences',references:['eft-a7','unused']}),200,'reference check').matches;
+check(()=>assert.equal(matches.find(row=>row.trace==='EFT-A7').amount,35000));
+const outstanding=expect(await get({view:'collections',from:'2026-09',to:'2026-10'}),200,'collections').items;
+check(()=>assert(!outstanding.some(r=>r.id===familyA.id)&&outstanding.some(r=>r.id===familyB.id&&r.remaining===3000)));
+expect(await get({view:'collections',from:'2026-09',to:'2026-10'},teacher),403,'no ledger for teachers');
+check(()=>assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]));
 console.log(JSON.stringify({ok:true,checks}));

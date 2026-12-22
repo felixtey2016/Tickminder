@@ -8,7 +8,7 @@ import {QuizError,type QuizCatalog,type QuizContent} from '@/lib/quiz';
 import {quizCatalogGroupKey} from '@/lib/quiz-catalog';
 import {readAcademicCatalogue} from '@/lib/academic-catalogue-server';
 import {findCatalogueSyllabus,findCatalogueSubject} from '@/lib/academic-catalogue';
-import {readQuizModeration} from '@/lib/quiz-moderation';
+import {readOwnerQuizEditor} from '@/lib/quiz-moderation';
 import {quizSharedAccessSql,quizCreatorSql,tickLearnPublicQuizSql} from '@/lib/quiz-sharing-access';
 import {quizSharingDetails} from '@/lib/quiz-sharing';
 
@@ -27,8 +27,10 @@ export async function GET(request:Request){try{
    const solutions=r.content.mode==='worked_solution'?(await quizKeys(r.v.id)).map(({questionId,explanation})=>({questionId,explanation})):undefined;
    return quizResponse({id,revision,creator:r.q.creator,content:r.content,...(solutions?{solutions}:{})});
   }
-  const sharing=await quizSharingDetails(actor,r.q);
-  return quizResponse({id,revision,sharedRevision:r.q.shared_revision,visibility:sharing.sharingMode,...sharing,creator:r.q.creator,canEdit:r.canEdit,canShare:r.q.owner_id===actor.id&&r.q.group_id===actor.groupId&&await hasAdminPermission(actor,'quizzes.share'),canDelete:await hasAdminPermission(actor,'quizzes.delete')&&quizCanDelete(actor,r.q,manager),content:r.content,keys:await quizKeys(r.v.id),...(!bank&&r.q.owner_id===actor.id&&r.q.group_id===actor.groupId?{moderation:await readQuizModeration(actor,id)}:{}),...(r.canEdit?{sourceKey:r.q.source_key}: {})});
+  const editor=!bank&&r.q.owner_id===actor.id&&r.q.group_id===actor.groupId
+    ?await readOwnerQuizEditor(actor,id,r.v.id):null;
+  const sharing=await quizSharingDetails(actor,r.q,editor?.sharing);
+  return quizResponse({id,revision,sharedRevision:r.q.shared_revision,visibility:sharing.sharingMode,...sharing,creator:r.q.creator,canEdit:r.canEdit,canShare:r.q.owner_id===actor.id&&r.q.group_id===actor.groupId&&await hasAdminPermission(actor,'quizzes.share'),canDelete:await hasAdminPermission(actor,'quizzes.delete')&&quizCanDelete(actor,r.q,manager),content:r.content,keys:editor?editor.keys:await quizKeys(r.v.id),...(editor?{moderation:editor.moderation}:{}),...(r.canEdit?{sourceKey:r.q.source_key}: {})});
  }
  const canEdit=await hasAdminPermission(actor,'quizzes.edit'),canDelete=await hasAdminPermission(actor,'quizzes.delete'),canShare=await hasAdminPermission(actor,'quizzes.share'),canImport=await hasAdminPermission(actor,'quizzes.import'),permission=adminPermissionPredicate(actor,'quizzes.view');
  const pageSize=Math.max(1,Math.min(40,Math.floor(Number(url.searchParams.get('limit'))||40)));
@@ -39,12 +41,24 @@ export async function GET(request:Request){try{
  if(bankKind&&!['platform','creator'].includes(bankKind)||level&&(level.length>80||!level.trim())||catalogKind&&!['subtopic','chapter_overall','level_overall'].includes(catalogKind)||chapterCode&&!/^[1-9]\d{0,2}$/.test(chapterCode)||subtopicCode&&!/^[1-9]\d{0,2}(?:\.[1-9]\d{0,2}){1,3}$/.test(subtopicCode))throw new QuizError('quiz.invalidFields');
  const own="viewer.is_author=1 AND q.group_id=viewer.group_id AND q.owner_id=viewer.account_id";
  const shared=actor.role==='learner'?tickLearnPublicQuizSql('q','v','viewer.account_id'):quizSharedAccessSql({actorIdSql:'viewer.account_id',actorGroupSql:'viewer.group_id'});
- let where=bank||manage?`((${own}) OR ${shared})`:`(${own})`;where+=' AND q.deleted_at IS NULL AND ('+permission.sql+')';values.push(...permission.args);
+ // Management lists only the metadata within quizCanDelete's existing scope.
+ // Body, keys and editor rights still go through the independent readQuiz path.
+ const manageList=manage&&manager&&canDelete;
+ const platformList=manageList&&isOwnerAccount(actor);
+ let where=manageList?(platformList?'1=1':'(q.group_id=viewer.group_id AND g.active=1 AND g.chief_admin_id=viewer.account_id)')
+   :bank||manage?`((${own}) OR ${shared})`:`(${own})`;
+ if(manageList){
+   const management=adminPermissionPredicate(actor,'quizzes.delete');
+   where+=' AND ('+management.sql+')';
+   values.push(...management.args);
+ }
+ where+=' AND q.deleted_at IS NULL AND ('+permission.sql+')';values.push(...permission.args);
  if(bankKind){where+=" AND COALESCE(json_extract(v.content_json,'$.bankKind'),'creator')=?";values.push(bankKind);}
- // Every projection, filter and aggregate uses the explicitly shared version.
+ // In management prefer a shared version over a newer private draft by a
+ // different author. The library never falls back to a draft.
  if(url.searchParams.get('worked')==='1')where+=" AND json_extract(v.content_json,'$.mode')='worked_solution'";
  else if(url.searchParams.get('graded')==='1')where+=" AND json_extract(v.content_json,'$.mode') IS NULL";
- const from=`FROM quizzes q JOIN (SELECT ? AS account_id,? AS group_id,? AS is_author) viewer JOIN quiz_versions v ON v.quiz_id=q.id AND v.group_id=q.group_id AND v.revision=CASE WHEN ${own} THEN q.revision ELSE q.shared_revision END JOIN accounts a ON a.id=q.owner_id JOIN tuition_groups g ON g.id=q.group_id AND g.active=1`;
+ const from=`FROM quizzes q JOIN (SELECT ? AS account_id,? AS group_id,? AS is_author) viewer JOIN quiz_versions v ON v.quiz_id=q.id AND v.group_id=q.group_id AND v.revision=CASE WHEN ${own} THEN q.revision ELSE ${manageList?'coalesce(q.shared_revision,q.revision)':'q.shared_revision'} END JOIN accounts a ON a.id=q.owner_id JOIN tuition_groups g ON g.id=q.group_id${platformList?'':' AND g.active=1'}`;
  if(search){where+=" AND (instr(lower(json_extract(v.content_json,'$.title')),lower(?))>0 OR instr(lower(json_extract(v.content_json,'$.subject')),lower(?))>0 OR instr(lower(json_extract(v.content_json,'$.topic')),lower(?))>0)";values.push(search,search,search);}
  if(syllabusInput==='__unclassified__'){where+=" AND trim(coalesce(json_extract(v.content_json,'$.exam'),''))=''";}
  else if(syllabus){where+=" AND (json_extract(v.content_json,'$.syllabusId')=? OR lower(trim(json_extract(v.content_json,'$.exam')))=lower(?))";values.push(syllabus.id,syllabus.name);}

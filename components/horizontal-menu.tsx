@@ -3,6 +3,7 @@
 import {cloneElement,useEffect,useId,useLayoutEffect,useRef,useState,type HTMLAttributes,type ReactElement} from 'react';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {getLanguage} from '@/lib/i18n';
+import {moveNavigationFocus} from './navigation-keys';
 import './horizontal-menu.css';
 
 type MenuProps=HTMLAttributes<HTMLElement>&{'data-horizontal-menu-track'?:string};
@@ -43,7 +44,12 @@ export function HorizontalMenu({children,className=''}:{children:ReactElement<Me
  },[]);
  const scroll=(direction:number)=>{const row=track();if(!row)return;row.scrollBy({left:direction*Math.max(120,row.clientWidth*.75),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});};
  const zh=getLanguage()==='zh';
- return <div ref={host} className={`horizontal-menu ${className}`} data-overflow={edges.overflow} onFocusCapture={event=>reveal(event.target as HTMLElement)}>
+ return <div ref={host} className={`horizontal-menu ${className}`} data-overflow={edges.overflow}
+  onKeyDown={event=>{
+   const row=track();
+   if(row?.matches('nav.course-navigation-row,nav.management-navigation,nav.finance-navigation,nav.finance-secondary-navigation'))moveNavigationFocus(event,row);
+  }}
+  onFocusCapture={event=>reveal(event.target as HTMLElement)}>
   {edges.overflow&&<button type="button" className="horizontal-menu-arrow" aria-label={zh?'向左滚动菜单':'Scroll menu left'} aria-controls={menuId} disabled={!edges.left} onClick={()=>scroll(-1)}><ChevronLeft size={20} aria-hidden="true"/></button>}
   {cloneElement(children,{id:menuId,'data-horizontal-menu-track':'true'})}
   {edges.overflow&&<button type="button" className="horizontal-menu-arrow" aria-label={zh?'向右滚动菜单':'Scroll menu right'} aria-controls={menuId} disabled={!edges.right} onClick={()=>scroll(1)}><ChevronRight size={20} aria-hidden="true"/></button>}

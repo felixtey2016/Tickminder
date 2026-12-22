@@ -1,0 +1,64 @@
+/* Handheld workspaces. Navigation height is measured by MobileBottomNavigation. */
+@media (max-width: 1023px) {
+  .app-shell.four-entry-shell .workspace :is(.check-row, .schedule-edit-form .check-row),
+  :is(.ticklearn-settings, .app-shell .workspace, .parent-shell-main) [data-slot="dialog-trigger"],
+  .tikquiz-shell .tikquiz-form-back {
+    min-height: var(--ui-touch, 44px);
+    height: auto;
+  }
+  .app-shell .workspace .check-row {align-items:center}
+  .app-shell .course-query-stack .portal-actions button {min-height:var(--ui-touch,44px)}
+  .account-directory a[href^="tel:"] {
+    min-height:44px; display:inline-flex; align-items:center; max-width:100%; overflow-wrap:anywhere;
+  }
+  .app-shell.shell-wave1 .topbar select.shell-language {font-size:16px}
+  .app-shell.four-entry-shell .workspace :is(input,textarea,select,summary,button,a):focus {
+    scroll-margin-block-start:calc(var(--shell-header-height,64px) + 68px);
+    scroll-margin-block-end:calc(var(--mobile-bottom-nav-height,0px) + 18px);
+  }
+  .app-shell .workspace :is(.schedule-edit-form, .form-action-surface) :is(input,textarea,select):focus {
+    scroll-margin-block-end:var(--form-action-reserve,112px);
+  }
+
+  /* Keep dialog actions and close controls outside the scrolling form body. */
+  [data-slot="dialog-content"][data-layout="framed"]:not(.form-action-dialog,.quiz-filter-sheet) {
+    /* Visual viewport changes must settle before the focused field is measured. */
+    transition-property:opacity, transform;
+    top:var(--dialog-visible-center,50%);
+    max-height:calc(var(--dialog-visible-height,100dvh) - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  }
+  [data-slot="dialog-content"][data-layout="framed"].account-profile-dialog {
+    display:flex; flex-direction:column; min-height:0; overflow:hidden; padding:12px 16px 16px; gap:10px;
+  }
+  .account-profile-dialog [data-slot="dialog-body"] {
+    padding:4px; scroll-padding-block:10px; overscroll-behavior:contain;
+  }
+  .account-profile-dialog .directory-form-actions > button {min-height:44px}
+  .account-profile-dialog .account-identity-options > label {min-height:44px}
+  .account-profile-dialog .account-provisioning-form {gap:16px}
+  .account-profile-dialog [data-slot="dialog-header"] {border-bottom:1px solid var(--ui-border); padding-bottom:8px}
+  div.app-select-panel.is-mobile[role=dialog] {
+    padding-inline:max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+}
+@media (max-height:500px) and (max-width:1023px) and (orientation:landscape) {
+  .app-shell.shell-wave1.four-entry-shell .topbar {
+    position:relative; min-height:52px; padding:4px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left));
+  }
+  .app-shell.four-entry-shell .workspace-backbar {position:static}
+  .app-shell.four-entry-shell .mobile-bottom-nav-primary:not([hidden]) {
+    padding-block:3px max(3px,env(safe-area-inset-bottom)); gap:3px;
+  }
+  .app-shell.shell-wave1.four-entry-shell .mobile-bottom-nav-primary > button {
+    flex-direction:row; min-height:44px; gap:8px; padding:4px; font-size:13px;
+  }
+  .mobile-bottom-nav-primary .mobile-nav-icon:has(.menu-count) {margin-inline-end:9px}
+  .app-shell.four-entry-shell .workspace :is(input,textarea,select,summary,button,a):focus {scroll-margin-block-start:16px}
+  .app-shell .workspace .form-action-bar {padding-block:6px max(6px,env(safe-area-inset-bottom))}
+  div.app-select-panel.is-mobile[role=dialog] {padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  div.app-select-panel.is-mobile .app-select-heading {min-height:44px}
+  div.app-select-panel.is-mobile .app-select-handle {display:none}
+  div.app-select-panel.is-mobile .app-select-search {margin-bottom:6px}
+  [data-slot="dialog-content"][data-layout="framed"].account-profile-dialog {padding:8px 16px;gap:6px}
+  .account-profile-dialog [data-slot="dialog-header"] {padding-bottom:0}
+}

@@ -3,23 +3,23 @@ import { BRAND_NAME } from "@/lib/brand";
 import "./globals.css";
 import "./ui-refresh.css";
 import "./mascot-experience.css";
-import "./course-navigation.css";
-import "./teaching-layout.css";
 import "./people-settings-layout.css";
-import "./billing-layout.css";
-import "./invoice-layout.css";
-import "./finance-workspace.css";
-import "./navigation-feedback.css";
 import "./whatsapp-layout.css";
-import "./recordings-layout.css";
 import "./round-one-layout.css";
 import "./workspace-startup.css";
 import "./form-action-bar.css";
 import "./date-field-layout.css";
 import "./appearance.css";
+import "../components/ui/controls.css";
+import "../components/feedback.css";
 import "./content-tabs.css";
 import "./field-indicators.css";
 import "./auth-layout.css";
+import "./foundation.css";
+import "./representative-pages.css";
+import "./task-layouts.css";
+import "./mobile-workspace.css";
+import "./interaction-feedback.css";
 import {AppearanceProvider} from "@/components/appearance-toggle";
 import { ActionToastHost } from "@/components/action-toast";
 import {DiagnosticsReporter} from "@/components/diagnostics-reporter";
@@ -37,6 +37,21 @@ export const metadata: Metadata = {
   },
 };
 
+// Run before next-themes reads this origin's storage. No request-specific data
+// is interpolated here; React and the browser use the same initial palette.
+const initialAppearance = String.raw`(()=>{
+  let theme;
+  try {theme=document.cookie.match(/(?:^|;\s*)ticklearn_theme=(light|dark)(?:;|$)/)?.[1];} catch {}
+  try {
+    const key='tickminder.appearance', saved=localStorage.getItem(key);
+    if(!theme) theme=saved==='dark'?'dark':'light';
+    if(theme!==saved) localStorage.setItem(key,theme);
+  } catch {}
+  const root=document.documentElement;
+  root.classList.add(theme||'light');
+  root.style.colorScheme=theme||'light';
+})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -44,6 +59,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{__html:initialAppearance}}/></head>
       <body className="antialiased"><AppearanceProvider>{children}<ActionToastHost/><AppSelectHost/><DiagnosticsReporter/></AppearanceProvider></body>
     </html>
   );

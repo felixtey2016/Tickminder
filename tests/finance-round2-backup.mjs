@@ -9,13 +9,20 @@ globalThis.fetch=async()=>{throw Error('Network forbidden in finance backup fixt
 const root=path.resolve(import.meta.dirname,'..'),RealDate=Date,clock=Date.parse('2032-06-15T04:00:00Z');
 globalThis.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}};
 function database(max=999){const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');for(const name of fs.readdirSync(path.join(root,'drizzle')).filter(n=>n.endsWith('.sql')&&Number(n.slice(0,4))<=max).sort())db.exec(fs.readFileSync(path.join(root,'drizzle',name),'utf8'));return db;}
-const sqlite=database();let active=sqlite;
-function statement(sql,values=[]){const execute=()=>{assert(values.length<=100,'D1 parameter limit');const s=active.prepare(sql);return s.columns().length?{results:s.all(...values),meta:{changes:0}}:{results:[],meta:s.run(...values)};};return{bind:(...v)=>statement(sql,v),first:async()=>execute().results[0]||null,all:async()=>execute(),run:async()=>execute(),execute};}
+// Keep the v31 table contract. 0054 only updates the correction guards used
+// by the current attendance writer, without introducing v32 window columns.
+const sqlite=database(50);let active=sqlite;
+const schemaTables=()=>sqlite.prepare("SELECT name,sql FROM sqlite_schema WHERE type='table' ORDER BY name").all();
+const v31Tables=schemaTables();
+sqlite.exec(fs.readFileSync(path.join(root,'drizzle/0054_attendance_admin_reset.sql'),'utf8'));
+assert.deepEqual(schemaTables(),v31Tables);
+import { historicalCharges, historicalScope } from './fixtures/historical-charges.mjs';
+function statement(original,bound=[]){const execute=()=>{const {sql,params:values}=historicalCharges(original,bound);assert(values.length<=100,'D1 parameter limit');const s=active.prepare(sql);return s.columns().length?{results:s.all(...values),meta:{changes:0}}:{results:[],meta:s.run(...values)};};return{bind:(...v)=>statement(original,v),first:async()=>execute().results[0]||null,all:async()=>execute(),run:async()=>execute(),execute};}
 const db={prepare:statement,batch:async statements=>{active.exec('BEGIN');try{const result=statements.map(s=>s.execute());active.exec('COMMIT');return result;}catch(e){active.exec('ROLLBACK');throw e;}}};
 const token='fictional-finance-backup-token-123456789012345',owner={id:'finance-backup-owner',email:'owner@finance.example.test',role:'admin',groupId:'finance-school',name:'Fictional owner'};
 globalThis.__financeBackupRuntime={learningDb:()=>db,currentBusinessAccount:async()=>owner,OWNER_EMAIL:owner.email,isOwnerAccount:a=>a.role==='admin'&&a.email===owner.email&&!a.id.startsWith('local:'),pdfLimits:()=>({total:10000000}),pdfBucket:()=>({}),env:{ADMIN_PERMISSIONS_MODE:'enforced',BACKUP_EXPORT_TOKEN:token}};
 const dataUrl=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64'),runtimeUrl=dataUrl('export const {learningDb,currentBusinessAccount,OWNER_EMAIL,isOwnerAccount,pdfLimits,pdfBucket,env}=globalThis.__financeBackupRuntime;'),nextUrl=dataUrl('export const NextResponse={json:(data,options)=>Response.json(data,options)};');
-const load=createFixtureLoader({runtimeUrl,environmentUrl:runtimeUrl,runtimeFiles:['lib/auth.ts','lib/owner.ts','lib/learning-server.ts','lib/pdf-storage.ts'],transform:(_file,code)=>code.replaceAll("'next/server'",JSON.stringify(nextUrl)).replaceAll('"next/server"',JSON.stringify(nextUrl))});
+const load=createFixtureLoader({runtimeUrl,environmentUrl:runtimeUrl,runtimeFiles:['lib/auth.ts','lib/owner.ts','lib/learning-server.ts','lib/pdf-storage.ts'],transform:(file,code)=>historicalScope(file,code).replaceAll("'next/server'",JSON.stringify(nextUrl)).replaceAll('"next/server"',JSON.stringify(nextUrl))});
 const invoices=(await load('lib/invoice-server.ts')).module,billing=(await load('lib/billing-server.ts')).module,finance=(await load('lib/invoice-finance-server.ts')).module,route=(await load('app/api/backup-export/route.ts')).module,permissions=(await load('lib/admin-permissions.ts')).module;
 const now=new Date().toISOString(),gid=owner.groupId,month='2032-06',op=()=>crypto.randomUUID();
 sqlite.prepare('INSERT INTO tuition_groups(id,name,join_code,created_at,updated_at) VALUES(?,?,?,?,?)').run(gid,'Fictional Finance School','finance-backup',now,now);

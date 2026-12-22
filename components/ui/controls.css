@@ -1,0 +1,118 @@
+/* Keep the task geometry of editors, calendars and native pickers. */
+:is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal,[role=dialog]) [data-slot=button] {
+  min-inline-size:0; max-inline-size:100%; min-block-size:var(--ui-touch);
+  border-radius:var(--ui-control-radius); box-shadow:none; font-size:var(--ui-caption);
+  font-weight:var(--ui-weight-label); line-height:var(--ui-control-leading);
+  gap:var(--ui-action-gap); overflow-wrap:anywhere;
+}
+:is(.app-shell,.auth-card,[role=dialog]) [data-slot=button]:not([data-size^=icon]) {
+  padding:var(--ui-space-2) var(--ui-space-4);
+}
+:is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal,[role=dialog]) [data-slot=button][data-size^=icon] {
+  padding:0; min-inline-size:var(--ui-touch); min-block-size:var(--ui-touch); flex-shrink:0;
+}
+@media (min-width:769px) and (pointer:fine) {
+  :is(.app-shell,.tikquiz-shell,.ticklearn-portal,[role=dialog]) [data-slot=button]:is([data-size=sm],[data-size=xs]) {
+    min-block-size:var(--ui-compact); padding:var(--ui-space-1) var(--ui-space-3);
+  }
+  :is(.app-shell,.tikquiz-shell,.ticklearn-portal,[role=dialog]) [data-slot=button]:is([data-size=icon-xs],[data-size=icon-sm]) {
+    min-inline-size:var(--ui-compact); min-block-size:var(--ui-compact);
+  }
+}
+:is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal) [data-slot="button"][data-variant="default"], [data-slot="dialog-content"] [data-slot="button"][data-variant="default"] {background:var(--ui-primary);color:var(--ui-primary-text);border-color:transparent;}
+:is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal) [data-slot="button"][data-variant="outline"], [data-slot="dialog-content"] [data-slot="button"][data-variant="outline"] {background:var(--ui-surface);color:var(--ui-text);border-color:var(--ui-border);}
+:is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal) [data-slot="button"][data-variant="secondary"], [data-slot="dialog-content"] [data-slot="button"][data-variant="secondary"] {background:var(--ui-surface-muted);color:var(--ui-text);}
+:is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal) [data-slot="button"][data-variant="destructive"], [data-slot="dialog-content"] [data-slot="button"][data-variant="destructive"] {background:var(--destructive);color:#fff;border-color:transparent;}
+:is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal) [data-slot="button"][data-variant="ghost"], :is(.app-shell,.auth-card,.tikquiz-shell,.ticklearn-portal) [data-slot="button"][data-variant="link"] {color:var(--ui-accent);}
+@media (hover:hover) {
+:is(.app-shell,.tikquiz-shell,.ticklearn-portal,.auth-card,[role=dialog]) [data-slot=button][data-variant=default]:hover:not(:disabled),
+:is(.auth-card,.app-shell) .primary-full:hover:not(:disabled) {
+  background: var(--ui-hover);
+  color: var(--ui-primary-text);
+}
+  [data-slot=button]:is([data-variant=outline],[data-variant=secondary],[data-variant=ghost]):hover:not(:disabled) {
+    background:var(--ui-accent-soft); color:var(--ui-accent); border-color:var(--ui-accent);
+  }
+}
+:is(.app-shell,.auth-card,.ticklearn-portal,.tikquiz-shell,[role=dialog]) [data-slot=button][data-variant=default]:active:not(:disabled) {
+  background:var(--ui-pressed); color:var(--ui-primary-text);
+}
+[data-slot=button]:is([data-variant=outline],[data-variant=ghost],[data-variant=secondary]):active:not(:disabled) {
+  box-shadow:inset 0 0 0 1px var(--ui-accent); color:var(--ui-accent);
+}
+[data-slot=button]:disabled {cursor:not-allowed; opacity:.56;}
+[data-slot=button][aria-busy=true]:disabled {cursor:progress; opacity:.84;}
+@keyframes ui-busy {to {transform:rotate(1turn);}}
+.ui-busy-icon {animation:ui-busy .8s linear infinite;}
+
+form :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=file],[type=color],[type=submit]),select,textarea) {
+  border-radius:var(--ui-control-radius); padding:var(--ui-space-3); font-size:var(--ui-body); min-height:var(--ui-field);
+}
+:is(.auth-card,.app-shell,[role=dialog],.tikquiz-shell,.ticklearn-portal) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=range],[type=color],[type=submit]),select,textarea) {
+  background:var(--ui-surface); color:var(--ui-text); border-color:var(--ui-control-line);
+  border-radius:var(--ui-control-radius); min-height:var(--ui-touch); max-width:100%; font-size:var(--ui-body);
+}
+:is(.app-shell,.tikquiz-shell,.ticklearn-portal,.auth-card,[role=dialog]) :is(input,select,textarea)::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+:is(.app-shell,[role="dialog"]) :is(input[type=checkbox],input[type=radio]) {accent-color:var(--ui-primary);}
+.app-shell form label,.auth-card form label,[role="dialog"] form label {color:var(--ui-text);}
+.app-shell .workspace :is(form,.directory-filters,.record-filters,.filter-panel-fields,.class-session-controls,.class-session-planner,.session-attendance-board,.catalogue-controls,.quiz-filters,.folder-class-select) :is(select,input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=hidden]):not([type=color]),textarea) {background:var(--ui-surface);color:var(--ui-text);border-color:var(--ui-control-line);border-radius:var(--ui-control-radius);}
+.app-shell .workspace :is(select,input,textarea):disabled {background:var(--ui-surface-muted);color:var(--ui-muted);}
+.app-shell .workspace :is(form,.filter-panel-fields) :is(input,select,textarea)[aria-invalid=true],
+:is(.auth-card,.ticklearn-portal,.app-shell,.tikquiz-shell,[role=dialog]) :is(input,textarea,select)[aria-invalid=true] {
+  border-color: var(--ui-danger-text);
+}
+[data-slot="dialog-content"] {max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;}
+[data-slot="dialog-close"] {display:flex;align-items:center;justify-content:center;min-width:var(--ui-touch);min-height:var(--ui-touch);top:var(--ui-space-2);right:var(--ui-space-2);}
+[data-slot="dialog-header"] {padding-right:32px;text-align:left;}
+[data-slot=dialog-content] > [data-slot=dialog-close]:hover {background:var(--ui-accent-soft); color:var(--ui-accent);}
+
+.tab-list {
+  display:flex; align-items:center; height:auto; width:fit-content; max-width:100%; justify-content:flex-start;
+  gap:var(--ui-space-4); margin-bottom:var(--ui-space-6); padding:0; overflow-x:auto;
+  background:transparent; border-bottom:1px solid var(--ui-border); border-radius:0;
+  overscroll-behavior-x:contain; scroll-padding-inline:var(--ui-space-2);
+}
+.tab-list svg {width:var(--ui-icon-sm); height:var(--ui-icon-sm);}
+.tab-list button {
+  flex:none; min-height:var(--ui-touch); padding:var(--ui-space-2) var(--ui-space-1);
+  font-size:var(--ui-caption); font-weight:var(--ui-weight-label); gap:var(--ui-action-gap);
+  background:transparent; color:var(--ui-muted); border:0; border-bottom:3px solid transparent; border-radius:0; box-shadow:none;
+}
+.tab-list button:is([data-state=active],[aria-selected=true]) {color:var(--ui-accent); border-bottom-color:currentColor;}
+.app-shell .tab-list button:focus-visible {outline-offset:-3px;}
+
+.filter-panel {background:var(--ui-surface); color:var(--ui-text); border:1px solid var(--ui-border); border-radius:var(--ui-panel-radius); margin:var(--ui-space-4) 0;}
+.filter-panel > summary {
+  display:flex; align-items:center; min-height:var(--ui-field); padding:var(--ui-space-3) var(--ui-space-4);
+  list-style:none; gap:var(--ui-space-3); cursor:pointer; font-size:var(--ui-caption);
+  font-weight:var(--ui-weight-label); color:var(--ui-text);
+}
+.filter-panel > summary::-webkit-details-marker {display:none;}
+.filter-panel > summary > svg {flex:none; color:var(--ui-muted);}
+.filter-panel > summary > svg:last-child {margin-inline-start:auto; transition:transform var(--ui-fast) var(--ui-ease);}
+.filter-panel[open] > summary > svg:last-child {transform:rotate(180deg);}
+.filter-panel[data-filtered] > summary > svg:first-child {color:var(--ui-accent);}
+.filter-panel summary small {margin-inline-start:var(--ui-space-2); color:var(--ui-accent); font-size:inherit; font-weight:var(--ui-weight-label);}
+.filter-panel-selection {min-width:0; flex:1; text-align:end; font-weight:400; color:var(--ui-muted); overflow-wrap:anywhere;}
+.filter-panel-fields {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:var(--ui-space-4); padding:var(--ui-space-1) var(--ui-space-4) var(--ui-space-4);}
+.filter-panel-fields .directory-filters { margin: 0; }
+.filter-panel-fields > button { justify-self: start; }
+.filter-panel-fields .check-row { margin: 0; }
+.filter-panel-fields > label {
+  display:grid; min-width:0; gap:var(--ui-space-2); font-size:var(--ui-caption); font-weight:var(--ui-weight-label);
+}
+.filter-panel-fields > .directory-filters {grid-column:1/-1;}
+.filter-panel-fields > button {align-self:end; min-height:var(--ui-touch);}
+.filter-panel-fields :is(select,input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=file])) {
+  display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:var(--ui-field);
+  padding:var(--ui-space-2) var(--ui-space-3); border:1px solid var(--ui-control-line); border-radius:var(--ui-control-radius);
+  background:var(--ui-surface); color:var(--ui-text); line-height:1.5; font-size:var(--ui-body);
+}
+.filter-panel-fields select {padding-inline-end:var(--ui-space-8);}
+@media(max-width:600px) {
+  .filter-panel-fields {grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);}
+  .filter-panel-fields,.filter-panel > summary {padding-inline:var(--ui-space-3);}
+}

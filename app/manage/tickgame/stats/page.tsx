@@ -42,23 +42,27 @@ export default async function TickGameStatsPage({searchParams}:{
         <label>{text('姓名、邮箱或账号','Name, email or account')}<input type="search" name="q" defaultValue={query.q??''} maxLength={100}/></label>
         <button className="tickgame-fullscreen-button" type="submit">{text('筛选','Filter')}</button>
       </form>
-      {stats.items.length?<div className="tickgame-stats-table">
-        <table>
-          <thead><tr>{[
-            text('玩家','Player'),text('游戏','Game'),text('次数','Plays'),text('前台时长','Visible time'),
-            text('最后游玩（GMT+8）','Last played (GMT+8)'),text('进度 / 关卡','Progress / stage'),
-            text('最高 / 最近分数','Best / last score'),text('状态','Status'),
-          ].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
-          <tbody>{stats.items.map(row=><tr key={row.accountId+':'+row.gameId}>
-            <th scope="row">{row.name}<small>{row.email||row.accountId}</small><small>{row.groupName??text('TickLearn','TickLearn')} · {row.role}</small></th>
-            <td>{titles.get(row.gameId)??row.gameId}</td>
-            <td>{number.format(row.playCount)}</td><td>{duration(row.totalSeconds)}</td>
-            <td>{time.format(row.lastPlayedAt)}</td>
-            <td>{row.progressPercent===null?'—':row.progressPercent+'%'}{row.currentStage&&<small>{row.currentStage}</small>}</td>
-            <td>{row.bestScore??'—'} / {row.lastScore??'—'}</td>
-            <td>{row.status==='completed'?text('已完成','Completed'):row.status==='in_progress'?text('进行中','In progress'):text('已开始','Started')}</td>
-          </tr>)}</tbody>
-        </table>
+      {stats.items.length?<div className="tickgame-stats-results">
+        <p className="tickgame-stats-hint" id="stats-scroll-hint">{text('左右滑动或使用方向键查看时长、进度和分数。','Swipe or use the arrow keys to see time, progress and scores.')}</p>
+        <div className="tickgame-stats-table" role="region" tabIndex={0}
+          aria-label={text('玩家游玩记录','Player activity')} aria-describedby="stats-scroll-hint">
+          <table>
+            <thead><tr>{[
+              text('玩家','Player'),text('游戏','Game'),text('次数','Plays'),text('前台时长','Visible time'),
+              text('最后游玩（GMT+8）','Last played (GMT+8)'),text('进度 / 关卡','Progress / stage'),
+              text('最高 / 最近分数','Best / last score'),text('状态','Status'),
+            ].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+            <tbody>{stats.items.map(row=><tr key={row.accountId+':'+row.gameId}>
+              <th scope="row">{row.name}<small>{row.email||row.accountId}</small><small>{row.groupName??text('TickLearn','TickLearn')} · {row.role}</small></th>
+              <td>{titles.get(row.gameId)??row.gameId}</td>
+              <td>{number.format(row.playCount)}</td><td>{duration(row.totalSeconds)}</td>
+              <td>{time.format(row.lastPlayedAt)}</td>
+              <td>{row.progressPercent===null?'—':row.progressPercent+'%'}{row.currentStage&&<small>{row.currentStage}</small>}</td>
+              <td>{row.bestScore??'—'} / {row.lastScore??'—'}</td>
+              <td>{row.status==='completed'?text('已完成','Completed'):row.status==='in_progress'?text('进行中','In progress'):text('已开始','Started')}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
       </div>:<p>{text('暂无符合条件的游玩记录。','No play records match these filters.')}</p>}
       <nav className="tickgame-subject-links" aria-label={text('分页','Pagination')}>
         {stats.page>1&&<a className="tickgame-fullscreen-button" href={pageLink(stats.page-1)}>{text('上一页','Previous')}</a>}

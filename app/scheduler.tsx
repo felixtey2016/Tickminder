@@ -13,7 +13,8 @@ import { useDisplayPreferences } from '@/lib/use-display-preferences';
 
 import { PasswordInput } from '@/components/password-input';
 import { LoginForm } from './login-form';
-import { workspaceViewFromPath, legacyWorkspaceView, workspaceUrl } from '@/lib/workspace-route';
+import { navigationAllowed } from '@/lib/page-history';
+import { isWorkspacePath, workspaceViewFromPath, legacyWorkspaceView, workspaceUrl } from '@/lib/workspace-route';
 
 import { ServiceBrandIcon } from '@/components/service-brand-icon';
 import { MonthInput } from '@/components/month-input';
@@ -62,11 +63,15 @@ import { HomeDashboard } from "./home-dashboard";
 import { GoogleLinkOnboarding } from './google-link-onboarding';
 import { StudentContactOnboarding } from './student-contact-onboarding';
 
+import {WorkspaceAccount, WorkspaceFallback, WorkspaceShortcuts, WorkspaceSkip, WorkspaceTrail} from '@/components/workspace-navigation';
+import {workspaceShortcuts} from '@/lib/workspace-shortcuts';
 import { MobileBottomNavigation } from '@/components/mobile-bottom-navigation';
 import {TickMinderLearningLinks} from '@/components/tickminder-learning-links';
 import { NavigationHub, type NavigationHubSection } from '@/components/navigation-hub';
 import { primaryEntries, primaryArea, isPrimaryHub, hubGroups } from '@/lib/four-entry-navigation';
 import { ShellPreferences } from '@/components/shell-preferences';
+import './course-navigation.css';
+import './navigation-feedback.css';
 import './shell-wave1.css';
 import { validQuizLinkId, quizLinkIdFromPath } from '@/lib/quiz-link';
 
@@ -141,10 +146,16 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
     const [language, setLanguageState] = useState<Language>("zh");
     const [languageReady,setLanguageReady]=useState(false);
     useEffect(() => {
-        const next=readBrowserLanguagePreference();
+        const next=readBrowserLanguagePreference(new URLSearchParams(window.location.search).get("lang"));
         setLanguage(next);setLanguageState(next);setLanguageReady(true);
     }, []);
-    function changeLanguage(next: Language) { setLanguage(next);setLanguageState(next);rememberLanguagePreference(next); }
+    function changeLanguage(next: Language) { setLanguage(next);setLanguageState(next);rememberLanguagePreference(next);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('lang')) {
+          url.searchParams.set('lang',next);
+          window.history.replaceState(window.history.state,'',url);
+        }
+    }
     const [auth, setAuth] = useState<SchedulerAuth | null>(initialAuth || null);
     const authChange=useRef(onAuthChange);authChange.current=onAuthChange;
     useEffect(()=>{if(auth)authChange.current?.(auth);},[auth]);
@@ -602,7 +613,7 @@ const NAV_ITEMS: Record<NavigationRole, NavigationItem[]> = {
         { id: "teacherRoster", label: "老师名单", Icon: UserRound },
         { id: "studentRoster", label: "学生名单", Icon: UsersRound },
         { id: "parentRoster", label: "parents.parentRoster", Icon: UsersRound },
-        { id: "accounts", label: "账号管理", Icon: Users },        { id: "activity", label: "操作日志", Icon: History },
+        { id: "accounts", label: "账号管理", Icon: Users },        { id: "activity", label: "操作日志", Icon: History },
     ],
     teacher: [
         { id: "home", label: "主页", Icon: LayoutDashboard },
@@ -684,6 +695,9 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     const [statisticsDetail,setStatisticsDetail]=useDialogState<TeachingStatisticsDetailTarget|null>("teaching-statistics-detail",null);
     const lastCourseView = useRef<string>(defaultCourseView(role) || "calendar");
     const lastManagementViews = useRef({ people: defaultManagementView('people'), settings: defaultManagementView('settings') });
+    const [routeUnavailable,setRouteUnavailable]=useState(()=>typeof window!=='undefined'&&!initialQuizId&&
+        window.location.pathname!=='/'&&isWorkspacePath(window.location.pathname)&&
+        (selectedView==='home'||!available(selectedView)));
     const currentViewRef=useRef(selectedView);currentViewRef.current=selectedView;
     const currentUrlRef=useRef(typeof window!=="undefined"?window.location.pathname+window.location.search:"/");
     useLayoutEffect(() => {
@@ -712,6 +726,7 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
             if(target!==currentViewRef.current&&!window.dispatchEvent(new Event("tickminder-navigate",{cancelable:true}))){
                 window.history.pushState({...raw,timelyoRole:role,timelyoGroup:account.groupId,timelyoView:currentViewRef.current,timelyoRoute:1,timelyoMenu:false},"",currentUrlRef.current);return;
             }
+            setRouteUnavailable(target==='home'&&window.location.pathname!=='/'&&isWorkspacePath(window.location.pathname));
             if(initialQuizId&&target!=="quizzes")onLinkedQuizExit?.();
             if(!sameContext||!valid(requested))window.history.replaceState({...raw,timelyoRole:role,timelyoGroup:account.groupId,timelyoView:target,timelyoRoute:1,timelyoMenu:false},"",workspaceUrl(target,role,window.location.search));
             currentUrlRef.current=window.location.pathname+window.location.search;
@@ -765,6 +780,7 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
         const id = requested === "financeHub"&&canView("billing") ? "billing" : requested === "courses" ? courseTarget : normalizeManagementView(role,normalizeCourseView(role,managementTarget));
         if (!id || !available(id)) return;
         if(id!==activeView&&!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;
+        setRouteUnavailable(false);
         if(id==='quizzes'&&id!==activeView){window.location.assign(workspaceUrl(id,role,window.location.search));return;}
         if (id !== activeView) {
             const next = { ...(window.history.state || {}), timelyoRole: role, timelyoGroup: account.groupId, timelyoView: id,timelyoRoute:1, timelyoMenu: false };
@@ -780,6 +796,17 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     const openAttendanceFinance=canAdminAction(account,"invoices.view")?()=>{const next={...(window.history.state||{})};delete next.timelyoOverlay;window.history.replaceState(next,"");setModal(null);setOpenInvoiceList(true);choose("billing");}:undefined;
     const bottomItems=entries.map(entry=>({value:entry.id,label:entry.label[language],Icon:entryIcons[entry.icon],badge:entry.id===(role==='admin'?'teachingHub':'courses')?courseBadge(courseBadgeCount(role,badgeCounts)):entry.id==='myHub'||entry.id==='manageHub'?<MenuBadge includeUnread/>:undefined}));
     const bottomActive=primaryArea(role,activeView);
+    const zh=language==='zh';
+    const areaLabel=entries.find(entry=>entry.id===bottomActive)?.label[language]||t('主页');
+    const currentLabel=activeView==='home'||activeView==='billing'?areaLabel:
+        courseView||managementView?t(items.find(item=>item.id===activeView)?.label||title):t(title);
+    const links={
+        active:activeView,zh,choose,
+        items:workspaceShortcuts(role,items).map(item=>({...item,label:
+            item.id==='homework'?(zh?'功课与任务':'Homework & tasks'):t(item.label)})),
+    };
+    const openAccount=canView('myAccount')?()=>choose('myAccount'):undefined;
+    const guardedSignOut=()=>{if(navigationAllowed())void logout();};
     const studyLinks=<TickMinderLearningLinks language={language} quiz={false} watchPreview={account.watchPreview} section="study"/>;
     const sections:NavigationHubSection[]=hubGroups(role,activeView).map(group=>({id:group.id,title:group.title[language],layout:group.layout,items:group.ids.map(id=>items.find(item=>item.id===id)).filter((item):item is typeof items[number]=>Boolean(item)).map(item=>({id:item.id,label:item.id==='homework'?(language==='zh'?'功课与任务':'Homework & tasks'):t(item.label),Icon:item.Icon,badge:item.id==="courses"?courseBadge(courseBadgeCount(role,badgeCounts)):<MenuBadge count={badgeCounts[item.id as keyof typeof badgeCounts]||0} includeUnread={item.id==='notifications'} quizOnly={item.id==='quizzes'}/>}))})).filter(section=>section.items.length>0);
     let pageContent: React.ReactNode = null;
@@ -790,7 +817,7 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
         {(activeView==='manageHub'||activeView==='myHub')&&<><div className="navigation-hub-actions" data-testid="hub-utility-actions">
             {account.groupId==='next-genn-edu'&&<a href="/whatsapp" data-testid="hub-whatsapp"><ServiceBrandIcon service="whatsapp"/><span>{language==='zh'?'连接 WhatsApp':'Connect WhatsApp'}</span></a>}
             <Button type="button" variant="outline" data-testid="hub-refresh" onClick={()=>void reload()}><RefreshCw size={18} aria-hidden="true"/><span>{t('刷新')}</span></Button>
-            <Button type="button" variant="outline" data-testid="hub-signout" onClick={()=>void logout()}><LogOut size={18} aria-hidden="true"/><span>{t('退出登录')}</span></Button>
+            <Button type="button" variant="outline" data-testid="hub-signout" onClick={guardedSignOut}><LogOut size={18} aria-hidden="true"/><span>{t('退出登录')}</span></Button>
         </div><LegalLinks language={language} className="navigation-hub-legal"/></>}
         {activeView==='financeHub'&&<PageState kind="empty" title={language==='zh'?'暂无财务权限':'Finance access unavailable'} description={language==='zh'?'请联系集团管理员开通。':'Contact your group administrator for access.'}/>}
         {activeView!=='financeHub'&&!sections.length&&!shortcuts&&<PageState kind="empty" title={language==='zh'?'暂无可用功能':'No available features'}/>}
@@ -802,7 +829,7 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     else if (activeView === "home" && role === "pending") {
         pageContent = <section className="panel pending-home"><h2>{t(account.assignmentStatus === "ACTIVE" ? "账号已启用" : "等待分配")}</h2><p>{t("管理员分配身份后，课程、功课及班级会显示在这里。")}</p>{account.pendingExpiresAt && <p className="notice">{t("待分配期限")} · {new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en-GB",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"medium",timeStyle:"short"}).format(new Date(account.pendingExpiresAt))}<br/>{t("新注册账号在 7 天内未启用或绑定，会到期清理。请联系管理员。")}</p>}<Button variant="outline" onClick={()=>choose("myAccount")}>{t("我的账号")}</Button></section>;
     } else if (activeView === "home" && role !== "pending") {
-        pageContent = <HomeDashboard identityKey={identityKey} role={role} name={account.name} accountId={account.id || ""} groupId={account.groupId || null} onSummary={acceptHomeSummary} studyLinks={studyLinks} onNavigate={destination=>{if(destination==='quizHistory'){if(!canView('quizzes')||!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;window.location.assign('/quizzes/history');}else choose(destination);}} onOpenTask={(classroomId,taskId)=>{if(!canView('classrooms')||!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;setClassroomTaskTarget({classroomId,taskId});choose('classrooms');}}/>;
+        pageContent = <HomeDashboard identityKey={identityKey} role={role} name={account.name} accountId={account.id || ""} groupId={account.groupId || null} onSummary={acceptHomeSummary} shortcuts={<WorkspaceShortcuts {...links} placement="home"/>} studyLinks={studyLinks} onNavigate={destination=>{if(destination==='quizHistory'){if(!canView('quizzes')||!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;window.location.assign('/quizzes/history');}else choose(destination);}} onOpenTask={(classroomId,taskId)=>{if(!canView('classrooms')||!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;setClassroomTaskTarget({classroomId,taskId});choose('classrooms');}}/>;
     } else if (activeView === "notifications") {
         pageContent = <NotificationWorkspace key={`${account.groupId}:${role}`} role={role} language={language} learningMutate={learningMutate} courseMutate={mutate} onLesson={lesson=>setModal({type:'edit',lesson})} busy={busy}/>;
     } else if (activeView === "myAccount") {
@@ -852,16 +879,22 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
 
     if(activeView === "materials" && role !== "pending") pageContent=<TeachingResources key={account.groupId} ready={true} load={async()=>{}} setActiveScopes={()=>{}}>{pageContent}</TeachingResources>;
     return <NotificationsProvider inboxOpen={activeView==="notifications"} groupId={account.groupId || ""} key={`${account.id}:${role}:${account.groupId}`} accountId={account.id || ""} language={language}><div className="app-shell shell-wave1 four-entry-shell" data-home-view={activeView==='home'?'true':undefined}>{statisticsDetail&&(role==="admin"||role==="teacher")&&<Suspense fallback={<PageState kind="loading" title="正在加载…"/>}><TeachingStatisticsDetails key={account.groupId+permissionSignature} target={statisticsDetail} role={role} lang={language} mutate={mutate} busy={busy} close={()=>setStatisticsDetail(null)} onOpenFinance={openAttendanceFinance}/></Suspense>}
+        <WorkspaceSkip zh={zh}/>
         <header className="topbar">
-            <button type="button" className="brand brand-home" data-testid="brand-home" aria-label={`${BRAND_NAME} · ${t("主页")}`} onClick={()=>choose('home')}><BrandLogo small/><div><strong>{BRAND_NAME}</strong><span>{account.groupName || t("学习与协作平台")} · GMT+8</span></div></button>
+            <button type="button" className="brand brand-home" data-testid="brand-home" aria-label={`${BRAND_NAME} · ${t("主页")}`} onClick={()=>choose('home')}><BrandLogo small/><div><strong>{BRAND_NAME}</strong><span title={account.groupName||t("学习与协作平台")}>{account.groupName || t("学习与协作平台")} · GMT+8</span></div></button>
+            <WorkspaceTrail zh={zh} area={areaLabel} current={currentLabel}
+                goUp={isPrimaryHub(role,bottomActive)&&bottomActive!==activeView&&bottomActive!=='financeHub'?()=>choose(bottomActive):undefined}/>
             <div className="top-actions">
                 <ShellPreferences language={language} onLanguageChange={changeLanguage}/>
-                <Button type="button" variant="ghost" className="shell-notifications" aria-label={t("通知中心")} onClick={()=>choose("notifications")}><Bell size={20} aria-hidden="true"/><MenuBadge includeUnread header/></Button>
+                <Button type="button" variant="ghost" className="shell-notifications" aria-label={t("通知中心")} onClick={()=>choose("notifications")} aria-current={activeView==='notifications'?'page':undefined}><Bell size={20} aria-hidden="true"/><MenuBadge includeUnread header/></Button>
+                <WorkspaceAccount name={account.name} group={account.groupName} zh={zh} role={role} links={links}
+                    openAccount={openAccount} signOut={guardedSignOut}/>
 
             </div>
         </header>
         <div className="app-body">
-            <main className={"workspace workspace-compact"+(courseView?" workspace-course-view":"")}><FloatingBackButton context={`${account.id}:${role}:${account.groupId}`} isHome={activeView==="home"} onHome={()=>choose("home")} title={t(title)} subtitle={account.groupName||undefined} actions={courseView&&activeView!=='schedule'&&(role==='admin'||role==='teacher')&&canView('schedule')?<Button className="workspace-arrange" data-testid="course-arrange" aria-label={t('安排课程')} onClick={()=>choose('schedule')}><CalendarPlus size={18} aria-hidden="true"/><span className="workspace-arrange-full">{t('安排课程')}</span><span className="workspace-arrange-compact">{getLanguage()==='zh'?'安排':'Schedule'}</span></Button>:undefined}/>
+            <main id="workspace-content" tabIndex={-1} aria-label={currentLabel} className={"workspace workspace-compact"+(courseView?" workspace-course-view":"")}><FloatingBackButton context={`${account.id}:${role}:${account.groupId}`} isHome={activeView==="home"} onHome={()=>choose("home")} title={courseView||managementView?currentLabel:t(title)} subtitle={areaLabel!==currentLabel?areaLabel:account.groupName||undefined} actions={courseView&&activeView!=='schedule'&&(role==='admin'||role==='teacher')&&canView('schedule')?<Button className="workspace-arrange" data-testid="course-arrange" aria-label={t('安排课程')} onClick={()=>choose('schedule')}><CalendarPlus size={18} aria-hidden="true"/><span className="workspace-arrange-full">{t('安排课程')}</span><span className="workspace-arrange-compact">{getLanguage()==='zh'?'安排':'Add lesson'}</span></Button>:undefined}/>
+                {routeUnavailable&&activeView==='home'&&<WorkspaceFallback zh={zh} dismiss={()=>setRouteUnavailable(false)}/>}
                 {showMonth && <div className="workspace-period"><label className="month-select"><span>{t("月份")}</span><MonthInput aria-label={t("统计月份")} type="month" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)}/></label></div>}
                 {courseView && <CourseNavigation showArrange={false} role={role} activeView={activeView} onChoose={choose} badges={badgeCounts} canView={canView}/>}
                 {managementView && <ManagementNavigation area={managementView} activeView={activeView} onChoose={choose} canView={canView}/>}
@@ -874,7 +907,7 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
                 <FilterScope.Provider value={`${account.id || "anonymous"}:${account.groupId || "none"}`}>{!scopeLoaded ? <PageState kind={scopeError ? 'error' : 'loading'} title={scopeError ? '页面加载失败' : '正在加载…'} description={scopeError} action={scopeError ? '重试' : undefined} onAction={()=>{if(requiredScope)void ensureScope(requiredScope,true);}}/> : workspaceDataBlocksPage(projectionView)&&!projection.data&&(projection.loading||projection.error) ? <PageState kind={projection.error?'error':'loading'} title={projection.error?'页面加载失败':'正在加载…'} description={projection.error} action={projection.error?'重试':undefined} onAction={projection.reload}/> : <Suspense fallback={<PageState kind="loading" title="正在加载…"/>}>{courseView ? <div id="course-view-content" data-testid="course-view-content" data-course-leaf={activeView}>{pageContent}</div> : managementView ? <div id="management-view-content" data-testid="management-view-content" data-management-leaf={activeView}>{pageContent}</div> : pageContent}</Suspense>}</FilterScope.Provider>
             </main>
         </div>
-        <MobileBottomNavigation primary items={bottomItems} active={bottomActive} onNavigate={choose} ariaLabel={language==='zh'?'主要功能':'Primary navigation'} hidden={busy}/>
+        <MobileBottomNavigation primary railLinks={<WorkspaceShortcuts {...links} placement="rail"/>} items={bottomItems} active={bottomActive} onNavigate={choose} ariaLabel={language==='zh'?'主要功能':'Primary navigation'} hidden={busy}/>
         <Suspense fallback={<PageState kind="loading" title="正在加载…"/>}>{modal && ["attendance","review"].includes(modal.type)&&modal.lesson.sessionId?<SessionAttendanceLoaderDialog onOpenFinance={openAttendanceFinance} key={modal.lesson.sessionId} sessionId={modal.lesson.sessionId} review={modal.type==="review"} role="admin" close={()=>setModal(null)} mutate={mutate} busy={busy}/>:modal&&<LessonDialog modal={modal} close={() => setModal(null)} mutate={mutate} busy={busy}/>}</Suspense>
     </div></NotificationsProvider>;
 }

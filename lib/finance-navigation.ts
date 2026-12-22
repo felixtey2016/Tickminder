@@ -1,8 +1,8 @@
-export type FinanceView='overview'|'tuition'|'invoices'|'payroll'|'expenses'|'prepayments'|'accounts'|'settings';
+export type FinanceView='overview'|'tuition'|'invoices'|'desk'|'payroll'|'expenses'|'prepayments'|'accounts'|'settings';
 export type FinanceArea='students'|'teachers'|'organisation';
 export const financeAreas:readonly FinanceArea[]=['students','teachers','organisation'];
 export const financeAreaViews:Record<FinanceArea,readonly FinanceView[]>={
- students:['tuition','invoices','prepayments','settings'],
+ students:['tuition','desk','invoices','prepayments','settings'],
  teachers:['payroll'],
  organisation:['overview','expenses'],
 };

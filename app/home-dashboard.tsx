@@ -2,9 +2,9 @@
 
 import {displayFormatter} from '@/lib/display-preferences';
 import { useEffect, useState } from "react";
-import { BookOpen, CalendarDays, ChevronRight, ClipboardCheck, Clock3, LibraryBig, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, ClipboardCheck, Clock3, type LucideIcon } from "lucide-react";
 import { sessionLessonTitle } from "@/lib/class-session-display";
-import { getLanguage, t, registerTranslations } from "@/lib/i18n";
+import { getLanguage, t } from "@/lib/i18n";
 import { canAdminAction, canAdminView } from "@/lib/admin-permission-client";
 import type { HomeLesson, HomeSummary } from "@/lib/home-summary-types";
 import {useHomeSummary} from '@/lib/use-home-summary';
@@ -15,22 +15,6 @@ import { OnlineLessonLink } from "./online-lesson-link";
 import {TaskInbox} from './task-inbox';
 import {QuizHomeProgress} from './quiz-home-progress';
 import "./home-compact.css";
-
-registerTranslations({}, {
-  "今日安排": "Today's lessons",
-  "今天没有课程": "No lessons today",
-  "查看全部课程": "View all lessons",
-  "待办与学习": "Tasks & study",
-  "待办与教学": "Tasks & teaching",
-  "暂无学习计划": "No study plan scheduled",
-  "已安排": "Scheduled",
-  "今天也一起进步一点点。": "Let's make a little progress today.",
-  "常用功能": "Quick access",
-  "打开功课": "Open homework",
-  "记录出勤": "Record attendance",
-  "处理出席": "Review attendance",
-  "查看计划": "View plan",
-});
 
 type Role = "admin" | "teacher" | "student";
 type Lesson = HomeLesson;
@@ -66,11 +50,12 @@ function HomeToday({ role, data, loading, error, reload, onNavigate }: { role: R
     {!data ? !error && <p className="home-compact-empty" role="status">{t("正在加载…")}</p> : lessons.length ? <>
       <div className="home-compact-lesson-list">{lessons.map(lesson => <LessonPreview key={lesson.id} lesson={lesson} role={role}/>)}</div>
       {data.today.total > lessons.length && <Button className="home-compact-all" variant="outline" onClick={() => onNavigate("calendar")}>{t("查看全部课程")}<ChevronRight size={16} aria-hidden="true"/></Button>}
-    </> : <><p className="home-compact-empty">{t("今天没有课程")}</p>{data.nextLesson && <div className="home-compact-next"><h3>{t("下一堂课")}</h3><LessonPreview lesson={data.nextLesson} role={role} dated/></div>}</>}
+    </> : <><p className="home-compact-empty" role="status">{t("今天没有课程")}</p>{data.nextLesson && <div className="home-compact-next"><h3>{t("下一堂课")}</h3><LessonPreview lesson={data.nextLesson} role={role} dated/></div>}</>}
   </section>;
 }
 
-export function HomeDashboard({ role, name, accountId, groupId, identityKey, onNavigate, onOpenTask, onSummary, studyLinks }: {
+export function HomeDashboard({ role, name, accountId, groupId, identityKey, onNavigate, onOpenTask, onSummary, studyLinks, shortcuts }: {
+  shortcuts?: import("react").ReactNode;
   studyLinks?: import("react").ReactNode;
   role: Role; name: string; accountId: string; groupId: string | null; identityKey:string;
   onNavigate: (destination: string) => void;
@@ -109,11 +94,15 @@ export function HomeDashboard({ role, name, accountId, groupId, identityKey, onN
       {role === "student" ? <div className="home-compact-welcome"><Mascot pose="hello" size={56}/><div><h1>{t("你好")}{name ? (getLanguage() === "zh" ? "，" : ", ") + name : ""}</h1><p>{t("今天也一起进步一点点。")}</p></div></div> : <h1>{t("你好")}{name ? (getLanguage() === "zh" ? "，" : ", ") + name : ""}</h1>}
       <time dateTime={today}>{new Intl.DateTimeFormat(getLanguage() === "zh" ? "zh-CN" : "en-GB", { timeZone: "Asia/Kuala_Lumpur", month: "long", day: "numeric", weekday: "short" }).format(new Date(now))}</time>
     </header>
-    {studyLinks}
+    {shortcuts}
     {role==='student'&&<QuizHomeProgress onViewAll={()=>onNavigate('quizHistory')}/>}
-    {onOpenTask&&canAdminView(permissionAccount,'classrooms')&&canAdminAction(permissionAccount,'tasks.view')&&<TaskInbox role={role} onOpen={onOpenTask}/>}
-    {canAdminView(permissionAccount, "calendar") ? <HomeToday role={role} data={summary} loading={loading} error={error} reload={reload} onNavigate={onNavigate}/> : error && <div className="home-compact-error" role="alert"><p>{error}</p><Button variant="outline" onClick={reload}>{t('重试')}</Button></div>}
-    {overview.length > 0 && <section className="home-compact-tasks" aria-labelledby="home-tasks-heading"><h2 id="home-tasks-heading" className="home-compact-section-label">{t(role === "student" ? "待办与学习" : "待办与教学")}</h2><div className="home-compact-task-list">{overview.map(card => <button type="button" className={"home-compact-task " + (card.isPlan ? "is-plan" : "")} key={card.label} onClick={() => onNavigate(card.destination)}><card.Icon size={20} aria-hidden="true"/><span className="home-compact-task-copy"><strong>{t(card.label)}</strong>{card.isPlan && <span className="home-compact-plan-name">{card.value}</span>}{card.detail && <small>{card.detail}</small>}</span>{!card.isPlan && <b>{card.value}</b>}<span className="home-compact-task-action">{t(card.destination === "homework" ? "打开功课" : card.destination === "lessons" ? "记录出勤" : card.destination === "attention" ? "处理出席" : "查看计划")}<ChevronRight size={16} aria-hidden="true"/></span></button>)}</div></section>}
-    {role === "student" && <nav className="home-compact-shortcuts" aria-label={t("常用功能")}><Button variant="outline" onClick={()=>onNavigate("materials")}><LibraryBig size={19} aria-hidden="true"/>{t("教学资料")}<ChevronRight size={16} aria-hidden="true"/></Button></nav>}
+    <div className="home-work-grid home-priorities">
+      <div className="home-day">
+        {canAdminView(permissionAccount, "calendar") ? <HomeToday role={role} data={summary} loading={loading} error={error} reload={reload} onNavigate={onNavigate}/> : error && <div className="home-compact-error" role="alert"><p>{error}</p><Button variant="outline" onClick={reload}>{t('重试')}</Button></div>}
+        {overview.length > 0 && <section className="home-compact-tasks" aria-labelledby="home-tasks-heading"><h2 id="home-tasks-heading" className="home-compact-section-label">{t(role === "student" ? "待办与学习" : "待办与教学")}</h2><div className="home-compact-task-list">{overview.map(card => <button type="button" className={"home-compact-task " + (card.isPlan ? "is-plan" : "")} key={card.label} onClick={() => onNavigate(card.destination)}><card.Icon size={20} aria-hidden="true"/><span className="home-compact-task-copy"><strong>{t(card.label)}</strong>{card.isPlan && <span className="home-compact-plan-name">{card.value}</span>}{card.detail && <small>{card.detail}</small>}</span>{!card.isPlan && <b>{card.value}</b>}<span className="home-compact-task-action">{t(card.destination === "homework" ? "打开功课" : card.destination === "lessons" ? "记录出勤" : card.destination === "attention" ? "处理出席" : "查看计划")}<ChevronRight size={16} aria-hidden="true"/></span></button>)}</div></section>}
+      </div>
+      {onOpenTask&&canAdminView(permissionAccount,'classrooms')&&canAdminAction(permissionAccount,'tasks.view')&&<TaskInbox role={role} onOpen={onOpenTask}/>}
+    </div>
+    {studyLinks&&<section className="home-study-launcher"><h2>{getLanguage()==='zh'?'自主学习':'Independent study'}</h2>{studyLinks}</section>}
   </section>;
 }

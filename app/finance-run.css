@@ -1,0 +1,49 @@
+.money-desk {--desk-fill:var(--ui-surface,#fff);display:grid;gap:16px;padding:clamp(14px,2vw,26px);border-radius:14px;border:1px solid var(--ui-border);background:var(--desk-fill);color:var(--ui-text);min-width:0;font-size:15px;line-height:1.55;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.money-desk [hidden] {display:none!important}
+.money-desk * {box-sizing:border-box;min-width:0}
+.money-desk>div:not([class]):not([hidden]) {display:grid;gap:16px}
+.money-desk h2,.money-desk h3,.money-desk p {margin:0}
+.money-desk h2 {font-weight:700;line-height:1.35;font-size:1.35rem}
+.money-desk p,.money-desk small {color:var(--ui-muted);font-size:.9rem}
+.money-desk small {display:block;font-weight:400}
+.money-desk>header,.money-desk .desk-tabs,.money-desk .desk-tools {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.money-desk>header {justify-content:space-between;align-items:flex-start;gap:12px}
+.money-desk .desk-tabs {padding:6px;background:var(--ui-bg);border-radius:12px;gap:4px}
+.money-desk .desk-tabs button {flex:1 1 auto;border-color:transparent;background:transparent}
+.money-desk label {display:grid;gap:5px;color:var(--ui-text);font-size:.9rem;font-weight:600}
+.money-desk :is(button,input:not([type=checkbox]),select,textarea) {min-height:44px;max-width:100%;padding:9px 12px;color:var(--ui-text);background:var(--desk-fill);border:1px solid var(--ui-border);border-radius:9px;font:inherit;line-height:1.4}
+.money-desk :is(button,summary,.desk-check) {cursor:pointer}
+.money-desk button {font-size:.93rem;font-weight:600;white-space:normal}
+.money-desk button:disabled {opacity:.55;cursor:not-allowed}
+.money-desk button[aria-pressed=true],.money-desk button:not(:disabled):hover {background:var(--ui-accent-soft);color:var(--ui-accent);border-color:var(--ui-accent)}
+.money-desk button.desk-primary {border-color:transparent;background:var(--ui-primary);color:var(--ui-primary-text)}
+.money-desk :is(input,button,select,textarea,summary):focus-visible {outline:2px solid var(--ui-accent);outline-offset:2px}
+.money-desk input[type=checkbox] {width:20px;height:20px;flex:none;accent-color:var(--ui-accent)}
+.money-desk .desk-tools {align-items:end}
+.money-desk .desk-items {display:grid;border-block:1px solid var(--ui-border);max-height:min(60dvh,620px);overflow:auto;overscroll-behavior:contain}
+.money-desk .desk-row {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 4px}
+.money-desk .desk-row+.desk-row {border-top:1px solid var(--ui-border)}
+.money-desk .desk-row>:first-child {flex:1 1 190px}
+.money-desk .desk-check {display:flex;gap:10px;align-items:center;min-height:44px}
+.money-desk .desk-confirm,.money-desk .desk-alert {background:var(--ui-accent-soft);padding:16px;border-radius:11px}
+.money-desk .desk-alert {border-inline-start:4px solid #d58028;color:var(--ui-text)}
+.money-desk .desk-confirm>* {margin:4px 8px 4px 0}
+.money-desk .desk-confirm strong {display:block;font-size:1.06rem}
+.money-desk .desk-confirm textarea {display:block;width:100%;resize:vertical}
+.money-desk .desk-confirm ul {max-height:240px;overflow:auto}
+.money-desk :is(fieldset,details) {border:1px solid var(--ui-border);padding:12px 16px;border-radius:12px;margin:0}
+.money-desk :is(summary,legend) {font-weight:650}
+.money-desk details[open]>*+*,.money-desk fieldset>*+* {margin-top:12px}
+.money-desk .desk-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px}
+.money-desk .desk-picker {max-height:210px;gap:6px;padding:6px 3px}
+.money-desk .desk-picker button {text-align:left}
+@media(max-width:660px){
+ .money-desk .desk-tools>label,.money-desk>header>label {flex:1 1 100%}
+ .money-desk .desk-tools>button,.money-desk .desk-tabs>button {flex:1 1 42%}
+ .money-desk :is(input:not([type=checkbox]),select,textarea) {font-size:16px;width:100%}
+ .money-desk .desk-row {gap:8px}
+ .money-desk .desk-row>:first-child {flex-basis:100%}
+ .money-desk .desk-row label:not(.desk-check) {flex:1 1 90px}
+ .money-desk :is(fieldset,details) {padding:11px}
+ .money-desk .desk-items {max-height:56dvh}
+}

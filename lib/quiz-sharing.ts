@@ -15,10 +15,12 @@ const text=(value:unknown)=>typeof value==='string'?value.trim():'';
 function identity(value:unknown){const result=text(value);if(!result||result.length>160)throw new QuizError('quiz.invalidFields');return result;}
 function ownerOnly(actor:Account){if(!['teacher','admin'].includes(actor.role)||!actor.groupId)throw new QuizError('quiz.forbidden',403);}
 async function policy(quizId:string){return learningDb().prepare('SELECT mode,version_id,revision,author_name FROM quiz_share_settings WHERE quiz_id=?').bind(quizId).first<Policy>();}
-export async function quizSharingDetails(actor:Account,q:{id:string;group_id:string;owner_id:string;visibility:string;ticklearn_free?:number}){
- const setting=await policy(q.id),own=['teacher','admin'].includes(actor.role)&&q.owner_id===actor.id&&q.group_id===actor.groupId;
- const recipients=own?(await learningDb().prepare('SELECT account_id AS id FROM quiz_share_recipients WHERE quiz_id=? AND group_id=? ORDER BY account_id').bind(q.id,q.group_id).all<{id:string}>()).results:[];
- return {sharingMode:setting?.mode||q.visibility,sharingRevision:setting?.revision||0,...(own?{recipientIds:recipients.map(item=>item.id)}:{}),...(own&&actor.role==='admin'&&tickLearnContentTiers()?{freeAccess:q.ticklearn_free===1}:{})};
+export async function quizSharingDetails(actor:Account,q:{id:string;group_id:string;owner_id:string;visibility:string;ticklearn_free?:number},
+ editor?:{mode:QuizSharingMode|null;revision:number|null;recipientIds:string[]}){
+ const own=['teacher','admin'].includes(actor.role)&&q.owner_id===actor.id&&q.group_id===actor.groupId;
+ const setting=own&&editor?editor:await policy(q.id);
+ const recipients=own&&!editor?(await learningDb().prepare('SELECT account_id AS id FROM quiz_share_recipients WHERE quiz_id=? AND group_id=? ORDER BY account_id').bind(q.id,q.group_id).all<{id:string}>()).results:[];
+ return {sharingMode:setting?.mode||q.visibility,sharingRevision:setting?.revision||0,...(own?{recipientIds:editor?.recipientIds??recipients.map(item=>item.id)}:{}),...(own&&actor.role==='admin'&&tickLearnContentTiers()?{freeAccess:q.ticklearn_free===1}:{})};
 }
 
 export async function readQuizShareTargets(actor:Account,url:URL){

@@ -23,6 +23,7 @@ export function TickLearnPreferences<T extends TickLearnLanguage>({language,lang
     if(onLanguageChange){onLanguageChange(next);return;}
     const url=new URL(window.location.href);
     url.searchParams.set('lang',next);
+    url.searchParams.delete('learnLang');
     window.location.assign(url);
   }
 

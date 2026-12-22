@@ -1,7 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import http from 'node:http';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=require('esbuild'),root=path.resolve(import.meta.dirname,'..'),temporary=fs.mkdtempSync(path.join(os.tmpdir(),'tickminder-diagnostics-ui-'));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL||'file:///C:/Users/felix/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
-const entry=`import React from 'react';import {createRoot} from 'react-dom/client';import * as diag from './lib/diagnostics-client';import {groupFetch} from './lib/group-client';import {readApiJson,alertActionFailure} from './lib/action-feedback';import {DiagnosticsReporter} from './components/diagnostics-reporter';import {ActionToastHost} from './components/action-toast';import {SystemDiagnostics} from './app/system-diagnostics';import {setLanguage} from './lib/i18n';const q=new URLSearchParams(location.search);setLanguage(q.get('lang')==='zh'?'zh':'en');window.diagnostics=diag;window.groupFetch=groupFetch;window.readApiJson=readApiJson;createRoot(document.getElementById('root')).render(<><ActionToastHost/><DiagnosticsReporter/>{q.get('mode')==='owner'?<SystemDiagnostics groups={[{id:'fictional-a',name:'Example Centre'},{id:'fictional-b',name:'Second Centre'}]} currentGroupId="fictional-a"/>:<button id="validation" onClick={()=>alertActionFailure(new Error('Enter student phone PRIVATE-INPUT'))}>Validation</button>}</>);`;
+const entry=`import React from 'react';import {createRoot} from 'react-dom/client';import * as diag from './lib/diagnostics-client';import {groupFetch} from './lib/group-client';import {readApiJson,alertActionFailure} from './lib/action-feedback';import {DiagnosticsReporter} from './components/diagnostics-reporter';import {ActionToastHost} from './components/action-toast';import {SystemDiagnostics} from './app/system-diagnostics';import {GroupConsole} from './app/group-console';import {setLanguage} from './lib/i18n';const q=new URLSearchParams(location.search);setLanguage(q.get('lang')==='zh'?'zh':'en');window.diagnostics=diag;window.groupFetch=groupFetch;window.readApiJson=readApiJson;createRoot(document.getElementById('root')).render(<><ActionToastHost/><DiagnosticsReporter/>{q.has('console')?<GroupConsole isOwner={q.get('console')==='owner'} mode={q.get('view')} currentGroupId="fictional-a"/>:q.get('mode')==='owner'?<SystemDiagnostics groups={[{id:'fictional-a',name:'Example Centre'},{id:'fictional-b',name:'Second Centre'}]} currentGroupId="fictional-a"/>:<button id="validation" onClick={()=>alertActionFailure(new Error('Enter student phone PRIVATE-INPUT'))}>Validation</button>}</>);`;
 await build({absWorkingDir:root,stdin:{contents:entry,resolveDir:root,sourcefile:'diagnostics-fixture.tsx',loader:'tsx'},bundle:true,platform:'browser',format:'esm',jsx:'automatic',outfile:path.join(temporary,'ui.js'),alias:{'@':root},logLevel:'silent'});
 const baseCss=fs.readFileSync(path.join(root,'app/globals.css'),'utf8').replace(/^@import[^\n]+/gm,'');
 const server=http.createServer((req,res)=>{if(req.url.startsWith('/ui.js')){res.setHeader('content-type','application/javascript');res.end(fs.readFileSync(path.join(temporary,'ui.js')));}else if(req.url.startsWith('/ui.css')){res.setHeader('content-type','text/css');res.end('*,*::before,*::after{box-sizing:border-box}body{margin:0;padding:20px;max-width:950px;margin:auto}'+baseCss+'\n'+fs.readFileSync(path.join(temporary,'ui.css'),'utf8'));}else{res.setHeader('content-type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css"></head><body><div id="root"></div><script type="module" src="/ui.js"></script></body></html>');}});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
@@ -38,6 +38,30 @@ try{
   feedStatus=200;emptyFeed=false;await owner.getByRole('button',{name:'Refresh',exact:true}).click();await owner.getByText('Service error',{exact:true}).waitFor();check(await owner.locator('.diagnostics-feed-warning').count()===0,'retry success clears stale warning '+width);
   await ownerContext.close();
  }
- const source=fs.readFileSync(path.join(root,'app/group-console.tsx'),'utf8');check(source.includes('{isOwner&&<SystemDiagnostics'),'panel integrated only for owner');
+ // Exercise the real owner tab, including the denied views and lazy mount.
+ for(const [user,view] of [['member','platform'],['owner','information'],['owner','platform']]) {
+  const fixture=await browser.newContext(),tab=await fixture.newPage(),diagnosticCalls=[],unexpected=[];
+  await fixture.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.origin!==origin){unexpected.push(url.origin);return route.abort();}
+   if(url.pathname==='/api/groups')return json(route,{groups:[{id:'fictional-a',name:'Example Centre',active:1,adminOptions:[]}]});
+   if(url.pathname==='/api/diagnostics'){diagnosticCalls.push(url.pathname);return json(route,{items:[]});}
+   if(url.pathname.startsWith('/api/')){unexpected.push(url.pathname);return route.abort();}
+   return route.continue();
+  });
+  await tab.goto(origin+'/?console='+user+'&view='+view);
+  await tab.getByRole('heading',{name:'Example Centre',exact:true}).waitFor();
+  const control=tab.getByRole('tab',{name:'System issues'}),panel=tab.locator('.system-diagnostics');
+  check(await panel.count()===0 && diagnosticCalls.length===0,'No diagnostics before opening '+user+'/'+view);
+  if(user==='owner'&&view==='platform'){
+   await control.click();
+   await panel.waitFor({state:'visible'});
+   check(await control.getAttribute('aria-selected')==='true','Owner can open the diagnostics panel');
+  }else{
+   check(await control.count()===0 && await panel.count()===0 && diagnosticCalls.length===0,'No diagnostics entry for '+user+'/'+view);
+  }
+  check(!unexpected.length,'No unexpected fixture request');
+  await fixture.close();
+ }
  console.log(JSON.stringify({suite:'diagnostics-client-ui',checks,apiMocked:true,viewports:[320,390,1280],productionDataWrites:0}));
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));const target=path.resolve(temporary);if(path.dirname(target)===path.resolve(os.tmpdir())&&path.basename(target).startsWith('tickminder-diagnostics-ui-'))fs.rmSync(target,{recursive:true,force:true});}

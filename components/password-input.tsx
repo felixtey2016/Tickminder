@@ -5,16 +5,16 @@ import {useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState
 import {getLanguage} from '@/lib/i18n';
 import './password-input.css';
 
-type Props = Omit<ComponentProps<'input'>, 'type'> & {type?: 'password'};
+type Props = Omit<ComponentProps<'input'>, 'type'> & {type?: 'password'; language?: 'zh'|'en'|'ms'};
 type Selection = {start: number | null; end: number | null; direction: 'forward' | 'backward' | 'none' | null; focused: boolean};
 
 /** One native input keeps its value, validation, autocomplete and form/ref behavior. */
-export function PasswordInput({ref, id, type = 'password', className = '', disabled, value, ...props}: Props) {
+export function PasswordInput({ref, id, type = 'password', className = '', disabled, value, language = getLanguage(), ...props}: Props) {
   const generatedId = useId(), input = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
   const selection = useRef<Selection | null>(null), previousValue = useRef(value);
-  const controlId = id ?? generatedId, language = getLanguage();
-  const label = language === 'zh' ? (visible ? '隐藏密码' : '显示密码') : (visible ? 'Hide password' : 'Show password');
+  const controlId = id ?? generatedId;
+  const label = language === 'zh' ? (visible ? '隐藏密码' : '显示密码') : language === 'ms' ? (visible ? 'Sembunyikan kata laluan' : 'Tunjukkan kata laluan') : (visible ? 'Hide password' : 'Show password');
   useImperativeHandle(ref, () => input.current!, []);
   useLayoutEffect(() => {
     const element = input.current, saved = selection.current;

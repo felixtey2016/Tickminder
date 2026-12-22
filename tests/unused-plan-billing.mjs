@@ -1,3 +1,4 @@
+import {snapshotRows} from './fixtures/snapshot-rows.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
@@ -22,10 +23,10 @@ for(const g of[group,foreign])sqlite.prepare('INSERT INTO teachers(group_id,name
 const check=(condition,label)=>{assert(condition,label);checks++;};
 const count=(table,where,...args)=>sqlite.prepare('SELECT count(*) n FROM '+table+' WHERE '+where).get(...args).n;
 const tables=sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row=>row.name);
-const snapshot=()=>JSON.stringify(tables.map(table=>[table,sqlite.prepare('SELECT * FROM "'+table+'" ORDER BY rowid').all()]));
+const snapshot=()=>JSON.stringify(tables.map(table=>[table,snapshotRows(sqlite,table)]));
 function student(name,g=group){sqlite.prepare('INSERT INTO students(group_id,name,name_key,created_at) VALUES(?,?,?,?)').run(g,name,name.toLowerCase(),now);return sqlite.prepare('SELECT id FROM billing_students WHERE group_id=? AND student_name=?').get(g,name).id;}
 function plan(name,key=name+'|English',g=group){sqlite.prepare('INSERT INTO plans(group_id,key,student,subject,teacher_name,duration,created_at) VALUES(?,?,?,?,?,1,?)').run(g,key,name,'English','Fictional teacher',now);return key;}
-async function configured(name,{mode='hour',effectiveFrom='2020-01-01',g=group,as=g===group?chief:outsider}={}){const studentId=student(name,g),key=plan(name,undefined,g),subject=sqlite.prepare('SELECT id,subject_key FROM billing_subjects WHERE group_id=? AND student_id=?').get(g,studentId),body={action:'saveRate',revision:0,operationId:op(),studentId,subjectKey:subject.subject_key,mode,amount:'40.00',effectiveFrom};const saved=await billing.saveBilling(as,body);return{name,key,studentId,subjectKey:subject.subject_key,subjectId:subject.id,rateId:saved.rateId,versionId:saved.versionId,body,g};}
+async function configured(name,{mode='hour',effectiveFrom='2020-01-01',g=group,as=g===group?chief:outsider}={}){const studentId=student(name,g),key=plan(name,undefined,g),subject=sqlite.prepare('SELECT id,subject_key FROM billing_subjects WHERE group_id=? AND student_id=?').get(g,studentId),body={action:'saveRate',revision:0,operationId:op(),studentId,subjectKey:subject.subject_key,mode,...(mode==='month'?{includedSessions:4}:{}),amount:'40.00',effectiveFrom};const saved=await billing.saveBilling(as,body);return{name,key,studentId,subjectKey:subject.subject_key,subjectId:subject.id,rateId:saved.rateId,versionId:saved.versionId,body,g};}
 async function post(body,status=200,as=chief){actor=as;const response=await manage.POST(new Request('https://fixture.invalid/api/manage',{method:'POST',headers:{origin:'https://fixture.invalid','content-type':'application/json'},body:JSON.stringify(body)}));const value=await response.json();assert.equal(response.status,status,JSON.stringify(value));checks++;return value;}
 const entries=item=>[{kind:'plan',id:item.key}],preview=(item,as=chief)=>post({action:'previewDelete',entries:entries(item)},200,as),commit=(item,p,status=200,as=chief)=>post({action:'permanentDelete',entries:entries(item),confirm:true,previewAt:p.previewAt,fingerprint:p.fingerprint},status,as);
 async function blocked(item,label){const before=snapshot(),p=await preview(item);check(p.items.length===0&&p.blocked.length===1,label+' preview blocked');await post({kind:'plan',id:item.key,confirm:true},409);check(snapshot()===before,label+' leaves every table unchanged');}

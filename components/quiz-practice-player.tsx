@@ -4,6 +4,7 @@ import {useAdminAction} from "@/app/admin-permission-context";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ArrowLeft,Check,ChevronLeft,ChevronRight,Clock3,Flag,Save,Timer,X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
+import {Mascot} from '@/components/page-state';
 import '@/app/quiz-player-wave3.css';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {QuizMath} from '@/components/quiz-math';
@@ -271,6 +272,16 @@ export default function QuizPracticePlayer({attemptId,language,onClose,onChanged
  const reviewQuestions=wrongOnly&&showCorrectCount?questions.filter(question=>outcome(question,resultsByQuestion.get(question.id))!=='correct'):questions;
  const correctQuestions=showCorrectCount?new Set(questions.filter(question=>outcome(question,resultsByQuestion.get(question.id))==='correct').map(question=>question.id)):null;
  const correctCount=correctQuestions?.size??0;
+ const resultsList=useRef<HTMLElement>(null);
+ const mistakes=showCorrectCount?questions.filter(question=>outcome(question,resultsByQuestion.get(question.id))==='incorrect'):[];
+ function reviewMistakes(){
+  const first=resultsList.current?.querySelector<HTMLElement>('[data-incorrect="true"]');
+  if(!first)return;
+  const details=first.querySelector('details');
+  if(details)details.open=true;
+  (details?.querySelector('summary')??first).focus({preventScroll:true});
+  first.scrollIntoView({block:'start'});
+ }
  const canShowRing=Boolean(showCorrectCount&&questions.length);
  const showSeparateScore=Boolean(attempt&&(!canShowRing||attempt.pendingManual>0||questions.some(question=>question.points!==1)||
   attempt.score!==correctCount||attempt.totalScore!==questions.length||attempt.rawTotalScore!==attempt.totalScore));
@@ -300,24 +311,28 @@ export default function QuizPracticePlayer({attemptId,language,onClose,onChanged
  const body=<>
   {completionCelebration&&<QuizCompletionCelebration onEnd={clearCompletion}/>}
   {streakCelebration&&<QuizStreakCelebration key={streakCelebration.questionId} milestone={streakCelebration.milestone} withConfetti={!completionCelebration} onEnd={clearCelebration}/>}
-  {page&&<div className="tikquiz-player-header"><div className="tikquiz-player-header-inner"><Button type="button" variant="outline" size="icon" disabled={busy} aria-label={t(attempt?.assignmentId?'quiz.backToHub':'quiz.exitPractice')} onClick={()=>void close()}><ArrowLeft size={20} aria-hidden="true"/></Button><span className="tikquiz-logo"><TickQuizBrand/></span></div></div>}
+  {page&&<div className="tikquiz-player-header"><div className="tikquiz-player-header-inner"><Button type="button" variant="outline" size="icon" disabled={busy} aria-label={t(attempt?.assignmentId?'quiz.backToHub':'quiz.exitPractice')} onClick={()=>void close()}><ArrowLeft size={20} aria-hidden="true"/></Button><span className="tikquiz-logo"><TickQuizBrand/></span>
+    {answering&&<QuizSoundMenu language={language} audio={audio}/>}
+   </div></div>}
   <div className="quiz-player-heading"><div className="quiz-practice-heading-copy"><Title className="quiz-practice-title" title={attempt?.title||t('quiz.practiceTitle')}>{attempt?.title||t('quiz.practiceTitle')}</Title><div className="quiz-practice-meta">{attempt?.creator&&<p className="quiz-creator" title={t('quiz.creator')+' · '+attempt.creator}>{t('quiz.creator')} · {attempt.creator}</p>}{answering&&<span className="quiz-autosave" role="status" aria-label={saveLabel} title={saveLabel}><Save size={14} aria-hidden="true"/>{busy?label('保存中…','Saving…'):dirty?label('未保存','Unsaved'):label('已保存','Saved')}</span>}</div></div>{!page&&<div className="quiz-player-heading-actions">{answering&&<QuizSoundMenu language={language} audio={audio}/>}<Button type="button" variant="ghost" className="quiz-player-close" aria-label={t(attempt?.assignmentId?'quiz.backToHub':'quiz.exitPractice')} disabled={busy} onClick={()=>void close()}><X size={20} aria-hidden="true"/></Button></div>}</div>{!page&&<DialogDescription className="sr-only">{t('quiz.practiceTitle')}</DialogDescription>}
-  {page&&answering&&<div className="tikquiz-audio-bar"><QuizSoundMenu language={language} audio={audio} showTrack/></div>}
   {loading&&<p role="status">{t('quiz.loading')}</p>}
   {error&&<div className="quiz-error" role="alert" data-error-popup-ignore><p>{t(error==='quiz.conflict'?'quiz.attemptConflict':error)}</p>{dirty&&<p>{label('未保存的作答仍保留在这里。','Your unsaved answers are still here.')}</p>}<Button variant="outline" onClick={retry} disabled={busy}>{t(blockedRefresh(error)?'quiz.refresh':'quiz.retry')}</Button>{dirty&&<Button variant="ghost" disabled={busy} onClick={()=>setRecoveryConfirm('leave')}>{label('离开选项','Leave options')}</Button>}</div>}
   {attempt&&!loading&&<>
    {!done&&!attempt.canAnswer&&<p className="quiz-note">{t('quiz.practiceReadOnly')}</p>}
    {attempt.content.instructions&&<details className="quiz-practice-instructions"><summary>{label('说明','Instructions')}</summary><div><QuizMath text={attempt.content.instructions}/></div></details>}
-   {done&&<section className="quiz-result-summary" aria-label={t('quiz.practiceComplete')}><Check size={24} aria-hidden="true" className="quiz-result-check"/><div className="quiz-result-content"><h3>{t('quiz.practiceComplete')}</h3>
+   {done&&<section className="quiz-result-summary" aria-label={t('quiz.practiceComplete')}><div className="quiz-result-content"><h3 className="practice-state-title">{!attempt.canGrade && <Mascot pose="celebrate" size={36}/>}<span>{t('quiz.practiceComplete')}</span></h3>
     <div className={'quiz-result-overview'+(canShowRing?'':' without-ring')}>
      {canShowRing&&<QuizCorrectRing correct={correctCount} total={questions.length}/>}
      <div className="quiz-result-stats">
       {attempt.scoreVisible&&attempt.score!==null?<>{showSeparateScore&&<p><strong>{t(attempt.pendingManual?'quiz.provisionalScore':'quiz.score')} {attempt.score} / {attempt.totalScore}</strong></p>}{longestStreak!==null&&<p>{t('quiz.longestStreak').replace('{count}',String(longestStreak))}</p>}{showCorrectCount&&questions.length>0&&correctCount===questions.length&&<p className="quiz-streak-perfect"><img src={quizStreakImage('perfect')} alt="" width="48" height="48" loading="lazy"/><strong>{t('quiz.streakPerfect')}</strong></p>}{attempt.rawScore!==null&&attempt.rawTotalScore!==attempt.totalScore&&<p>{t('quiz.rawScore')} · {attempt.rawScore} / {attempt.rawTotalScore}</p>}{attempt.pendingManual>0&&<p>{t('quiz.resultPending')}</p>}</>:<p>{t('quiz.scoreNotReleased')}</p>}{!attempt.answersVisible&&<p>{t('quiz.answersNotReleased')}</p>}{attempt.late&&<p className="quiz-assignment-blocked">{t('quiz.late')}</p>}{attempt.submissionReason==='timer'&&<p>{t('quiz.autoSubmittedTimer')}</p>}{attempt.submissionReason==='deadline'&&<p>{t('quiz.autoSubmittedDeadline')}</p>}{timeTaken!==null&&<p className="quiz-time-taken" data-testid="quiz-time-taken"><Timer size={16} aria-hidden="true"/><strong>{t('quiz.timeTaken')}</strong><time dateTime={'PT'+timeTaken+'S'}>{formatQuizDuration(timeTaken)}</time></p>}{attempt.submittedAt&&<time dateTime={attempt.submittedAt}>{dateFormatter.format(new Date(attempt.submittedAt))} GMT+8</time>}</div></div></div></section>}
    {done&&attempt.canAnswer&&<KronikQuizReward key={attempt.id+':'+attempt.revision} attemptId={attempt.id} language={language==='zh'?'zh':'en'}/>}
    {done&&(!attempt.scoreVisible||!attempt.answersVisible)&&<Button variant="outline" disabled={loading||busy} onClick={()=>{if(pendingResultCue.current)audio.prepareEffect(false);void load();}}>{t('quiz.refresh')}</Button>}
+   {!!mistakes.length&&<Button type="button" variant="outline" className="quiz-review-mistakes" onClick={reviewMistakes}>
+    {label(`复习 ${mistakes.length} 道错题`,`Review ${mistakes.length} ${mistakes.length===1?'mistake':'mistakes'}`)}
+   </Button>}
    {done&&attempt.scoreVisible&&attempt.answersVisible&&<label className="quiz-check"><input type="checkbox" checked={wrongOnly} onChange={e=>{setWrongOnly(e.target.checked);setIndex(0);}}/>{t('quiz.wrongQuestions')}</label>}
-   {showQuestionResults&&reviewQuestions.length>0&&<section className="quiz-question-results" aria-label={t('quiz.questionResults')}>
-    <h3>{t('quiz.questionResults')}</h3>
+   {showQuestionResults&&reviewQuestions.length>0&&<section ref={resultsList} className="quiz-question-results" aria-label={t('quiz.questionResults')}>
+    <h3 className="practice-state-title">{showCorrectCount&&!attempt.canGrade&&<Mascot pose={wrongOnly?'encourage':'thinking'} size={30}/>}<span>{wrongOnly&&showCorrectCount?t('quiz.wrongQuestions'):t('quiz.questionResults')}</span></h3>
     <ol>{reviewQuestions.map(question=>{
      const saved=resultsByQuestion.get(question.id),status=attempt.scoreVisible?outcome(question,saved):undefined;
      const solution=solutionText(saved),number=questions.indexOf(question)+1;
@@ -331,7 +346,7 @@ export default function QuizPracticePlayer({attemptId,language,onClose,onChanged
      </span>;
      const reviewLanguages=quizQuestionLanguages(question,primaryLanguage);
      const reviewLanguage=reviewLanguages.includes(preferredLanguage)?preferredLanguage:reviewLanguages[0]||'primary';
-     return <li key={question.id}>{solution?<SolutionDetails solution={solution} label={title}>
+     return <li key={question.id} tabIndex={-1} data-incorrect={status==='incorrect'}>{solution?<SolutionDetails solution={solution} label={title}>
       <ReviewOriginalQuestion question={question} answer={answers[question.id]} result={saved} status={status} language={reviewLanguage}/>
      </SolutionDetails>:title}</li>;
     })}</ol>

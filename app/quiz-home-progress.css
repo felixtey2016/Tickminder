@@ -8,5 +8,5 @@
 .quiz-home-progress-list>article+article{border-top:1px solid var(--ui-line,#e4dff0)}
 .quiz-home-progress-list>article>div{flex:1;min-width:0}
 .quiz-home-progress p{font-size:.875rem;line-height:1.5;color:var(--ui-muted,#6c687e);margin:5px 0 0}
-.quiz-home-progress button{flex-shrink:0;min-height:44px;gap:6px}
+.quiz-home-progress button{flex-shrink:0;min-height:var(--ui-touch);gap:6px}
 @media(max-width:420px){.quiz-home-progress-list>article{align-items:flex-start;flex-wrap:wrap}.quiz-home-progress-list>article>div{flex-basis:100%}.quiz-home-progress>header{padding:12px}.quiz-home-progress-list>article{padding:12px}}

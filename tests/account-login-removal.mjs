@@ -93,7 +93,13 @@ const key=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLengt
 globalThis.fetch=async(input,options)=>{if(String(input)==='https://www.googleapis.com/oauth2/v3/certs')return Response.json({keys:[{...jwk,kid:'removal-fixture-key'}]},{headers:{'cache-control':'max-age=3600'}});assert.equal(String(input),'https://api.brevo.com/v3/smtp/email','No external network allowed');mail.push(JSON.parse(options.body));return Response.json({messageId:'fictional-only'},{status:201});};
 async function credential(subject,email){const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url'),input=encode({alg:'RS256',kid:'removal-fixture-key'})+'.'+encode({sub:subject,email,name:'Fictional account',aud:runtime.env.GOOGLE_CLIENT_ID,iss:'https://accounts.google.com',email_verified:true,exp:Math.floor(Date.now()/1000)+600});return input+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key.privateKey,new TextEncoder().encode(input))).toString('base64url');}
 const tableNames=sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x=>x.name);
-function allTables(){return Object.fromEntries(tableNames.map(t=>[t,JSON.stringify(sqlite.prepare('SELECT * FROM "'+t+'" ORDER BY rowid').all())]));}
+const quote=name=>'"'+name.replaceAll('"','""')+'"';
+const tableScans=tableNames.map(name=>{
+ const {wr}=sqlite.prepare("SELECT wr FROM pragma_table_list WHERE schema='main' AND name=?").get(name);
+ const order=wr?sqlite.prepare('SELECT name FROM pragma_table_info(?) WHERE pk>0 ORDER BY pk').all(name).map(c=>quote(c.name)).join(','):'rowid';
+ return [name,sqlite.prepare('SELECT * FROM '+quote(name)+' ORDER BY '+order)];
+});
+function allTables(){return Object.fromEntries(tableScans.map(([name,scan])=>[name,JSON.stringify(scan.all())]));}
 function preserved(before,exceptions=[]){const after=allTables();for(const [table,value]of Object.entries(before))if(!exceptions.includes(table))equal(after[table],value,table+' unchanged');}
 function armWriteRace(effect){const hook=items=>{if(!items.some(s=>/UPDATE accounts SET disabled_at=/.test(s.sql))){beforeBatch=hook;return;}effect();};beforeBatch=hook;}
 async function preview(ids){return ok('manage',{action:'previewDelete',entries:ids.map(id=>({kind:'account',id}))});}

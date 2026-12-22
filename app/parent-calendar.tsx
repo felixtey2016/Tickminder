@@ -1,4 +1,5 @@
 "use client";
+import {moveCalendarFocus} from '@/components/calendar-navigation';
 import {useDisplayPreferences} from '@/lib/use-display-preferences';
 import {orderedWeekdays} from '@/lib/display-preferences';
 import {useEffect,useState,type ReactNode} from 'react';
@@ -37,10 +38,10 @@ export default function ParentCalendar({studentId,month,status='all',version,sel
    <Button type="button" variant="outline" aria-label={PC('nextMonth')} disabled={month>='2099-12'} onClick={()=>onMonthChange(shiftMonth(month,1))}><ChevronRight size={20} aria-hidden="true"/></Button>
   </div><Button type="button" variant="outline" onClick={()=>{const current=today();onMonthChange(current.slice(0,7));chooseDay(current);}}>{PC('today')}</Button></div>
   <ParentLoadState loading={calendar.loading} failed={calendar.failed} onRetry={retry}>{calendar.data&&<>
-   <div className="parent-calendar-grid" role="group" aria-label={monthLabel}>
+   <div className="parent-calendar-grid" role="group" onKeyDown={moveCalendarFocus} aria-label={monthLabel+(getLanguage()==='zh'?'，方向键移动，回车选日':'. Use arrows to move, Enter to select.')}>
     {orderedWeekdays(['monday','tuesday','wednesday','thursday','friday','saturday','sunday'],preferences.weekStart).map(key=><span className="parent-calendar-weekday" key={key}>{PC(key)}</span>)}
     {Array.from({length:weekday},(_,index)=><span aria-hidden="true" key={'empty-'+index}/>)}
-    {dayRows.map(item=>{const allCancelled=item.total>0&&item.cancelled===item.total,status=allCancelled?'cancelled':item.absent>0?'absent':item.scheduled>0?'scheduled':item.completed>0?'completed':'empty';return <button type="button" key={item.date} className="parent-calendar-day" data-date={item.date} data-status={status} data-today={item.date===today()} aria-pressed={item.date===day} aria-label={PC('dayAria').replace('{date}',parentDate(item.date+'T00:00:00Z')).replace('{count}',String(item.total))} onClick={()=>chooseDay(item.date)}><span className="parent-calendar-number">{Number(item.date.slice(-2))}</span>{item.total>0&&<span className="parent-calendar-count">{PC('dayCount').replace('{count}',String(item.total))}</span>}</button>;})}
+    {dayRows.map(item=>{const allCancelled=item.total>0&&item.cancelled===item.total,status=allCancelled?'cancelled':item.absent>0?'absent':item.scheduled>0?'scheduled':item.completed>0?'completed':'empty';return <button type="button" key={item.date} className="parent-calendar-day" data-date={item.date} data-calendar-date={item.date} aria-current={item.date===today()?'date':undefined} tabIndex={item.date===day?0:-1} data-status={status} data-today={item.date===today()} aria-pressed={item.date===day} aria-label={PC('dayAria').replace('{date}',parentDate(item.date+'T00:00:00Z')).replace('{count}',String(item.total))} onClick={()=>chooseDay(item.date)}><span className="parent-calendar-number">{Number(item.date.slice(-2))}</span>{item.total>0&&<span className="parent-calendar-count">{PC('dayCount').replace('{count}',String(item.total))}</span>}</button>;})}
    </div>
    <div className="parent-calendar-legend">{['scheduled','recorded','hasAbsence','allCancelled'].map((key,index)=><span key={key}><i aria-hidden="true" data-status={['scheduled','completed','absent','cancelled'][index]}/>{PC(key)}</span>)}</div>
    {!dayRows.some(item=>item.total>0)&&<p className="parents-muted">{PC('noMonthLessons')}</p>}

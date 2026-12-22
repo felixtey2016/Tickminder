@@ -10,9 +10,6 @@
 .workspace-compact .course-navigation{margin-bottom:16px}
 .workspace-compact .course-navigation-main{display:block}
 .workspace-compact .course-navigation-secondary{gap:8px;padding-top:8px}
-.filter-panel-selection{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;color:var(--ui-secondary)}
-.filter-panel>summary>svg{flex-shrink:0}
-.filter-panel>summary>svg:last-child{margin-left:auto}
 .course-query-stack{gap:14px}
 .course-query-stack:empty{display:none}
 .course-type-switch{display:flex;flex-wrap:wrap;gap:8px}

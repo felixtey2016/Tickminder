@@ -32,7 +32,7 @@ async function grant(name,revision=0,action='financialGrant',parent=p){return ex
 for(const name of['Alpha','Advance','Monthly','Unpriced','Cents','Beta'])await link(name);
 const locked=expect(await get(),200,'no financial consent');check(()=>assert.equal(locked.accrual,null));check(()=>assert.equal(locked.authorized,false));
 for(const name of['Alpha','Advance','Monthly','Unpriced','Cents'])await grant(name);
-const settings={};async function rate(name,mode='hour',amount='40.00',subject='Science'){const context=(await billing.billingRateSettings(chief,name+'-'+subject)).context;settings[name+':'+subject]=context;await billing.saveBilling(chief,{action:'saveRate',studentId:context.studentId,subjectKey:context.subjectKey,revision:0,mode,amount,effectiveFrom:'2020-01-01',operationId:op()});}
+const settings={};async function rate(name,mode='hour',amount='40.00',subject='Science'){const context=(await billing.billingRateSettings(chief,name+'-'+subject)).context;settings[name+':'+subject]=context;await billing.saveBilling(chief,{action:'saveRate',studentId:context.studentId,subjectKey:context.subjectKey,revision:0,mode,amount,...(mode==='month'?{includedSessions:4}:{}),effectiveFrom:'2020-01-01',operationId:op()});}
 await rate('Alpha');await rate('Advance');await rate('Monthly','month','150.00');await rate('Cents','hour','0.30');
 await billing.saveBilling(chief,{action:'saveCollectionTiming',studentId:sid('Advance'),subjectKey:settings['Advance:Science'].subjectKey,revision:0,timing:'advance',operationId:op()});
 const lessonDays=new Map();

@@ -55,10 +55,15 @@ for(const [name,table]of orderedSnapshotTables(snapshot.tables)){const insert=re
 check('independent replay preserves all permission row values',()=>assert.deepEqual(restored.prepare('SELECT * FROM admin_permission_profiles ORDER BY account_id').all(),db.prepare('SELECT * FROM admin_permission_profiles ORDER BY account_id').all()));
 check('independent full database structure remains valid',()=>checkRestoredFolderStructure(restored));
 const corrupt=(label,sql,...values)=>check(label,()=>{restored.exec('SAVEPOINT malformed_profile');try{restored.prepare(sql).run(...values);assert.throws(()=>checkRestoredAdminPermissionsStructure(restored),/permission/);}finally{restored.exec('ROLLBACK TO malformed_profile;RELEASE malformed_profile');}});
-for(const [label,grants]of [['reserved finance grant',['finance.view']],['unknown module',['unknown.view']],['unsupported teacher-only write',['materials.edit']],['wildcard grant',['*']],['duplicate grants',['lessons.view','lessons.view']],['missing view dependency',['lessons.edit']]])corrupt('restore rejects '+label,'UPDATE admin_permission_profiles SET draft_grants_json=? WHERE account_id=?',JSON.stringify(grants),'fixture-existing-admin');
+for(const [label,grants]of [['retired sheet grant in draft',['sheetSync.view']],['finance without required dependencies',['finance.view']],['unknown module',['unknown.view']],['unsupported teacher-only write',['materials.edit']],['wildcard grant',['*']],['duplicate grants',['lessons.view','lessons.view']],['missing view dependency',['lessons.edit']]])corrupt('restore rejects '+label,'UPDATE admin_permission_profiles SET draft_grants_json=? WHERE account_id=?',JSON.stringify(grants),'fixture-existing-admin');
 corrupt('restore rejects invalid metadata timestamp','UPDATE admin_permission_profiles SET updated_at=? WHERE account_id=?','not-a-date','fixture-existing-admin');
 restored.prepare('INSERT INTO tuition_groups(id,name,join_code,created_at,updated_at) VALUES(?,?,?,?,?)').run('fixture-other','Other','fixture-other',now,now);
 corrupt('restore rejects a mismatched group profile','UPDATE admin_permission_profiles SET group_id=? WHERE account_id=?','fixture-other','fixture-existing-admin');
+const baseline=JSON.parse(restored.prepare('SELECT grants_json FROM admin_permission_profiles WHERE account_id=?').get('fixture-chief').grants_json);
+for(const [name,grants] of [['retired capability subset',baseline.filter(k=>k!=='sheetSync.commit')],['duplicated retired capability',[...baseline,'sheetSync.view']],['added unknown action',[...baseline,'not_a_grant']]]){
+ corrupt('rejects '+name,'UPDATE admin_permission_profiles SET grants_json=? WHERE account_id=?',JSON.stringify(grants),'fixture-chief');
+}
+corrupt('rejects legacy baseline on a new profile','UPDATE admin_permission_profiles SET grants_json=? WHERE account_id=?',JSON.stringify(baseline),'fixture-new-admin');
 restored.exec('PRAGMA foreign_keys=ON');restored.prepare('DELETE FROM accounts WHERE id=?').run('fixture-new-admin');
 check('permanent account removal also removes its permission profile',()=>assert.equal(restored.prepare('SELECT 1 FROM admin_permission_profiles WHERE account_id=?').get('fixture-new-admin'),undefined));
 const old=database(31);account(old,'fixture-v20-admin');activeDb=old;const oldResponse=await route.GET(request(token)),legacy=await oldResponse.json();

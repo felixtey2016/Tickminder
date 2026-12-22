@@ -11,7 +11,7 @@ const ui=await build({
   // Supply response data only; the real manager still decides which actions to show.
   api.onLoad({filter:/[\\/]app[\\/]parents-ui-shared\.tsx$/},()=>({contents:`import React from 'react';export function useParentResource(){return {data:globalThis.__parentRosterLinks,loading:false,failed:false};}export function useParentFocusReload(){}export const parentDate=()=>"2026-11-03";export const ParentLoadState=({children})=><>{children}</>;export const ParentPagination=()=>null;export const parentApi=async()=>{throw Error('Unexpected mutation');};export class ParentApiError extends Error{}`,loader:'tsx'}));
   // Expose dialog content during static rendering so the real read-only controls can be asserted.
-  api.onLoad({filter:/[\\/]components[\\/]ui[\\/]dialog\.tsx$/},()=>({contents:`import React from 'react';export const Dialog=({open,children})=>open?<div>{children}</div>:null;export const DialogContent=({children})=><div>{children}</div>;export const DialogHeader=DialogContent;export const DialogTitle=({children})=><h2>{children}</h2>;export const DialogDescription=({children})=><p>{children}</p>;`,loader:'tsx'}));
+  api.onLoad({filter:/[\\/]components[\\/]ui[\\/]dialog\.tsx$/},()=>({contents:`import React from 'react';export const Dialog=({open,children})=>open?<div>{children}</div>:null;export const DialogContent=({children})=><div>{children}</div>;export const DialogBody=DialogContent;export const DialogHeader=DialogContent;export const DialogTitle=({children})=><h2>{children}</h2>;export const DialogDescription=({children})=><p>{children}</p>;`,loader:'tsx'}));
  }}]
 });
 const fixture={exports:{}};new Function('require','module','exports',ui.outputFiles[0].text)(require,fixture,fixture.exports);

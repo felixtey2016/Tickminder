@@ -77,7 +77,8 @@ export function ClassroomsPage({ role, account, classes, terms, teacherName, mut
     if(!list)return;
     list.scrollBy({left:direction*Math.max(120,list.clientWidth*.75),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   };
-  const directorySummaryRef = useRef<HTMLElement>(null);
+  const directorySummaryRef = useRef<HTMLButtonElement>(null);
+  const directoryPanelId = useId();
   const focusClassroomContent = () => requestAnimationFrame(() => {
     const target = tabButtons.current.announcements || Object.values(tabButtons.current).find(Boolean) || directorySummaryRef.current;
     if (!target) return;
@@ -206,23 +207,38 @@ export function ClassroomsPage({ role, account, classes, terms, teacherName, mut
     return <button type="button" key={item.id} className={selected?.id === item.id && !creating ? "selected" : ""} onClick={() => pick(item)}><span className="classroom-card-heading"><strong>{item.title}</strong><ChevronRight size={17} aria-hidden="true"/></span>{context&&<span className="classroom-card-meta">{context}</span>}</button>;
   })}</div>;
   const tabLabel = (item: typeof classTabs[number]) => item.id === "tasks" ? (getLanguage() === "zh" ? "任务" : "Tasks") : item.id === "payroll" ? F2('classroomPay') : t(item.label);
+  const canCollapse = Boolean(selected) && !creating;
+  const directoryExpanded = !canCollapse || directoryOpen;
   return <div className="classrooms-page round1-classrooms classrooms-wave2">
-    <details className="panel classroom-picker" open={directoryOpen || !selected || creating} onToggle={event => { if (selected && !creating) setDirectoryOpen(event.currentTarget.open); }}>
-      <summary ref={directorySummaryRef} className="classroom-picker-summary" onClick={event => { if (!selected || creating) event.preventDefault(); }}><span className="classroom-picker-label"><strong><span className="classroom-label-full">{t("班级列表")}</span><span className="classroom-label-short">{getLanguage()==="zh"?"班级":"Classes"}</span></strong><span className="learning-record-count">{visibleClasses.length}</span><ChevronDown size={17}/></span>{canManage && <Button className="classroom-new-button" aria-label={t("新建班级")} adminGrant="classrooms.create" size="sm" onClick={event=>{event.preventDefault();event.stopPropagation();startCreate();}}><Plus size={16}/><span className="classroom-label-full">{t("新建班级")}</span><span className="classroom-label-short">{getLanguage()==="zh"?"新建":"Create"}</span></Button>}</summary>
-      <div className="directory-filters classroom-directory-primary">
-        <label className="classroom-search"><span>{getLanguage()==="zh"?"搜索班级":"Search classes"}</span><span className="classroom-search-field"><Search size={18} aria-hidden="true"/><input type="search" value={search} onChange={event=>{setSearch(event.target.value);setSelectedId("");}} placeholder={getLanguage()==="zh"?"班级名称或老师":"Class name or teacher"}/></span></label>
-        <label>{t("学期")}<select value={filterTerm} onChange={e=>{setFilterTerm(e.target.value);setSelectedId("");}}><option value="current">{t("当前学期")}{currentTerm?` · ${currentTerm.name}`:""}</option><option value="all">{t("所有学期")}</option><option value="unassigned">{t("未指定学期")}</option>{terms.map(term=><option key={term.id} value={term.id}>{term.name}</option>)}</select></label>
+    <section className="panel classroom-picker" data-open={directoryExpanded}>
+      <div className="classroom-picker-head">
+        <button type="button" ref={directorySummaryRef} className="classroom-picker-summary"
+          aria-controls={directoryPanelId} aria-expanded={directoryExpanded} aria-disabled={!canCollapse}
+          onClick={() => { if (canCollapse) setDirectoryOpen(value => !value); }}>
+          <span className="classroom-picker-label">
+            <strong><span className="classroom-label-full">{t("班级列表")}</span><span className="classroom-label-short">{getLanguage()==="zh"?"班级":"Classes"}</span></strong>
+            <span className="learning-record-count">{visibleClasses.length}</span>
+            {canCollapse && <ChevronDown size={17} aria-hidden="true"/>}
+          </span>
+        </button>
+        {canManage && <Button className="classroom-new-button" aria-label={t("新建班级")} adminGrant="classrooms.create" size="sm" type="button" onClick={startCreate}><Plus size={16}/><span className="classroom-label-full">{t("新建班级")}</span><span className="classroom-label-short">{getLanguage()==="zh"?"新建":"Create"}</span></Button>}
       </div>
-      <FilterPanel active={hasAdvancedFilters}>
-        <div className="directory-filters classroom-directory-academic"><label>{t('课程体系')}<select value={filterSyllabus} onChange={event=>{setFilterSyllabus(event.target.value);setFilterGrade('');setFilterSubject('');setSelectedId('');}}><option value="">{t('全部课程体系')}</option>{catalogue?.syllabuses.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{t('年级')}<select value={filterGrade} onChange={event=>{setFilterGrade(event.target.value);setSelectedId('');}}><option value="">{t('全部年级')}</option>{[...new Set(catalogue?.syllabuses.filter(item=>!filterSyllabus||item.id===filterSyllabus).flatMap(item=>item.grades)||[])].map(item=><option key={item}>{item}</option>)}</select></label><label>{t('科目')}<select value={filterSubject} onChange={event=>{setFilterSubject(event.target.value);setSelectedId('');}}><option value="">{t('全部科目')}</option>{[...new Map((catalogue?.syllabuses.filter(item=>!filterSyllabus||item.id===filterSyllabus).flatMap(item=>item.subjects)||[]).map(item=>[item.id,item])).values()].map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>
-        {role === "admin" && <DirectoryFilters teachers={[...new Set(relationClasses.map(c => c.teacherName))].sort()} students={[...new Set(relationClasses.flatMap(c => c.members || []))].sort()} pairs={classroomPairs} teacher={filterTeacher} student={filterStudent} onTeacher={value => { setFilterTeacher(value); setSelectedId(""); }} onStudent={value => { setFilterStudent(value); setSelectedId(""); }}/>}
-        <label className="check-row"><input type="checkbox" checked={archived} onChange={e => { setArchived(e.target.checked); setSelectedId(""); }}/>{t("查看已封存班级")}</label>
-        <div className="learning-card-actions classroom-directory-filter-actions"><Button variant="outline" size="sm" onClick={resetDirectoryFilters}>{t("重置筛选")}</Button>{role === "admin" && <TermManager terms={terms} mutate={mutate} busy={busy}/>}</div>
-      </FilterPanel>
-      <div className="list-tools classroom-directory-list-tools"><span>{visibleClasses.length} {t("个班级")}</span>{(searchQuery||hasAdvancedFilters||filterTerm!=="current")&&<Button type="button" variant="ghost" size="sm" onClick={resetDirectoryFilters}>{t("重置筛选")}</Button>}{canManage&&<BulkDeleteTool kind="classroom" records={visibleClasses.map(c=>({id:c.id,label:c.title+" · "+c.teacherName}))} mutate={async body=>(await mutate(body)).ok} busy={busy}/>}</div>
-      {role === "admin" ? visibleTeachers.map((name,index) => <details className="directory-group classroom-teacher-group" key={[name,searchQuery,filterTeacher,filterStudent].join(":")} open={index===0||Boolean(searchQuery||filterTeacher||filterStudent)}><summary>{name} <span>{visibleClasses.filter(c => c.teacherName === name).length}</span></summary>{classButtons(visibleClasses.filter(c => c.teacherName === name))}</details>) : classButtons(visibleClasses)}
-      {!visibleClasses.length && <PageState kind="empty" title={classes.length ? "没有符合筛选条件的班级" : "暂无班级"} action={canManage&&can("classrooms.create") ? "新建班级" : undefined} onAction={canManage&&can("classrooms.create") ? startCreate : undefined}/>}
-    </details>
+      <div id={directoryPanelId} className="classroom-picker-body" hidden={!directoryExpanded}>
+        <div className="directory-filters classroom-directory-primary">
+          <label className="classroom-search"><span>{getLanguage()==="zh"?"搜索班级":"Search classes"}</span><span className="classroom-search-field"><Search size={18} aria-hidden="true"/><input type="search" value={search} onChange={event=>{setSearch(event.target.value);setSelectedId("");}} placeholder={getLanguage()==="zh"?"班级名称或老师":"Class name or teacher"}/></span></label>
+          <label>{t("学期")}<select value={filterTerm} onChange={e=>{setFilterTerm(e.target.value);setSelectedId("");}}><option value="current">{t("当前学期")}{currentTerm?` · ${currentTerm.name}`:""}</option><option value="all">{t("所有学期")}</option><option value="unassigned">{t("未指定学期")}</option>{terms.map(term=><option key={term.id} value={term.id}>{term.name}</option>)}</select></label>
+        </div>
+        <FilterPanel active={hasAdvancedFilters}>
+          <div className="directory-filters classroom-directory-academic"><label>{t('课程体系')}<select value={filterSyllabus} onChange={event=>{setFilterSyllabus(event.target.value);setFilterGrade('');setFilterSubject('');setSelectedId('');}}><option value="">{t('全部课程体系')}</option>{catalogue?.syllabuses.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{t('年级')}<select value={filterGrade} onChange={event=>{setFilterGrade(event.target.value);setSelectedId('');}}><option value="">{t('全部年级')}</option>{[...new Set(catalogue?.syllabuses.filter(item=>!filterSyllabus||item.id===filterSyllabus).flatMap(item=>item.grades)||[])].map(item=><option key={item}>{item}</option>)}</select></label><label>{t('科目')}<select value={filterSubject} onChange={event=>{setFilterSubject(event.target.value);setSelectedId('');}}><option value="">{t('全部科目')}</option>{[...new Map((catalogue?.syllabuses.filter(item=>!filterSyllabus||item.id===filterSyllabus).flatMap(item=>item.subjects)||[]).map(item=>[item.id,item])).values()].map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>
+          {role === "admin" && <DirectoryFilters teachers={[...new Set(relationClasses.map(c => c.teacherName))].sort()} students={[...new Set(relationClasses.flatMap(c => c.members || []))].sort()} pairs={classroomPairs} teacher={filterTeacher} student={filterStudent} onTeacher={value => { setFilterTeacher(value); setSelectedId(""); }} onStudent={value => { setFilterStudent(value); setSelectedId(""); }}/>}
+          <label className="check-row"><input type="checkbox" checked={archived} onChange={e => { setArchived(e.target.checked); setSelectedId(""); }}/>{t("查看已封存班级")}</label>
+          <div className="learning-card-actions classroom-directory-filter-actions"><Button variant="outline" size="sm" onClick={resetDirectoryFilters}>{t("重置筛选")}</Button>{role === "admin" && <TermManager terms={terms} mutate={mutate} busy={busy}/>}</div>
+        </FilterPanel>
+        <div className="list-tools classroom-directory-list-tools"><span>{visibleClasses.length} {t("个班级")}</span>{(searchQuery||hasAdvancedFilters||filterTerm!=="current")&&<Button type="button" variant="ghost" size="sm" onClick={resetDirectoryFilters}>{t("重置筛选")}</Button>}{canManage&&<BulkDeleteTool kind="classroom" records={visibleClasses.map(c=>({id:c.id,label:c.title+" · "+c.teacherName}))} mutate={async body=>(await mutate(body)).ok} busy={busy}/>}</div>
+        {role === "admin" ? visibleTeachers.map((name,index) => <details className="directory-group classroom-teacher-group" key={[name,searchQuery,filterTeacher,filterStudent].join(":")} open={index===0||Boolean(searchQuery||filterTeacher||filterStudent)}><summary>{name} <span>{visibleClasses.filter(c => c.teacherName === name).length}</span></summary>{classButtons(visibleClasses.filter(c => c.teacherName === name))}</details>) : classButtons(visibleClasses)}
+        {!visibleClasses.length && <PageState kind="empty" title={classes.length ? "没有符合筛选条件的班级" : "暂无班级"} action={canManage&&can("classrooms.create") ? "新建班级" : undefined} onAction={canManage&&can("classrooms.create") ? startCreate : undefined}/>}
+      </div>
+    </section>
 
     <Dialog open={creating&&canManage&&can(editingId?'classrooms.edit':'classrooms.create')} onOpenChange={open=>{if(!open&&!busy)setCreating(false);}}>
       <DialogContent layout="framed" closeDisabled={busy} className="classroom-create-dialog" data-testid="classroom-create-dialog" onCloseAutoFocus={event=>{event.preventDefault();const target=classFormTrigger.current?.isConnected?classFormTrigger.current:directorySummaryRef.current;target?.focus({preventScroll:true});}}>

@@ -27,6 +27,10 @@ export function watchVideoCursor(value: string | null) {
 
 export function watchCatalogParams(input: URLSearchParams) {
   const params = new URLSearchParams({lang: input.get('lang') === 'en' ? 'en' : 'zh'});
+  // Keep the learning portal's return language through the video catalogue redirects.
+  if (input.get('learn') === '1' && input.get('lang') === 'en' && input.get('learnLang') === 'ms') {
+    params.set('learnLang', 'ms');
+  }
   for (const [key, limit] of Object.entries({q: 120, ...watchVideoFilters})) {
     const value = input.get(key)?.slice(0, limit).trim();
     if (value) params.set(key, value);

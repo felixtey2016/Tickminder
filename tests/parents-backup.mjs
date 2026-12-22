@@ -7,7 +7,7 @@ import {snapshotVersion,expectedSnapshotTables,orderedSnapshotTables,checkRestor
 import {createHash} from 'node:crypto';
 const root=path.resolve(import.meta.dirname,'..');
 function database(max=999){const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');for(const name of fs.readdirSync(path.join(root,'drizzle')).filter(n=>n.endsWith('.sql')&&Number(n.slice(0,4))<=max).sort())db.exec(fs.readFileSync(path.join(root,'drizzle',name),'utf8'));return db;}
-const sqlite=database();let active=sqlite;
+const sqlite=database(50);let active=sqlite;
 function statement(sql,values=[]){const execute=()=>{assert(values.length<=100,'D1 parameter limit');const s=active.prepare(sql);return s.columns().length?{results:s.all(...values),meta:{changes:0}}:{results:[],meta:s.run(...values)};};return{bind:(...v)=>statement(sql,v),first:async()=>execute().results[0]||null,all:async()=>execute(),run:async()=>execute(),execute};}
 const db={prepare:statement,batch:async statements=>{active.exec('BEGIN');try{const result=statements.map(s=>s.execute());active.exec('COMMIT');return result;}catch(error){active.exec('ROLLBACK');throw error;}}};
 const token='fictional-parent-backup-token-123456789012345',owner={id:'parent-backup-owner',email:'owner@parent.example.test',role:'admin',groupId:'parent-school',name:'Fictional owner'};

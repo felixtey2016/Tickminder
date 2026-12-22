@@ -83,5 +83,20 @@ const legacyBasisSql=String.raw`WITH f AS(SELECT ? AS gid,? AS sid,? AS lo,? AS 
  'policies',(SELECT json_group_array(j) FROM(SELECT json_object('id',p.id,'rev',p.revision,'round',p.hour_rounding,'attendance',p.attendance_basis,'monthly',p.monthly_partial,'date',p.effective_from) AS j FROM billing_policy_versions p,f WHERE p.group_id=f.gid AND p.effective_from<date(f.hi,'+8 hours') ORDER BY p.id)),
  'subjects',(SELECT json_group_array(j) FROM(SELECT json_object('id',s.id,'key',s.subject_key,'subject',s.subject,'syllabus',s.syllabus_id) AS j FROM billing_subjects s,f WHERE s.group_id=f.gid AND s.student_id=f.sid ORDER BY s.id))
  ) AS snapshot FROM f`;
-const currentBasis=(await load('lib/billing-server.ts')).module.billingBasisSql,bounds=['2032-05-31T16:00:00.000Z','2032-06-30T16:00:00.000Z'];check(()=>assert.equal(sqlite.prepare(currentBasis).get(group,legacy.studentId,...bounds).snapshot,sqlite.prepare(legacyBasisSql).get(group,legacy.studentId,...bounds).snapshot,'NULL legacy source snapshot stays byte-identical to the preceding release'));
+const currentBasis=(await load('lib/billing-server.ts')).module.billingBasisSql,bounds=['2032-05-31T16:00:00.000Z','2032-06-30T16:00:00.000Z'];
+const input=[group,legacy.studentId,...bounds],snapshot=sqlite.prepare(currentBasis).get(...input).snapshot;
+const legacyRaw=sqlite.prepare(legacyBasisSql).get(...input).snapshot;
+// The original query returns embedded JSON on D1 and SQLite 3.53. Newer
+// SQLite drops scalar SELECT subtypes. Reconstruct only the legacy reference
+// in that environment, never transform the current release's output.
+const dropsSubtype=sqlite.prepare("SELECT json_type(json_object('v',(SELECT json_array(1))),'$.v') AS kind").get().kind==='text';
+const legacySnapshot=dropsSubtype?sqlite.prepare(`WITH original(s) AS (SELECT ?)
+ SELECT json_object('student',json(json_extract(s,'$.student')),
+ 'plans',json(json_extract(s,'$.plans')),'lessons',json(json_extract(s,'$.lessons')),
+ 'sessions',json(json_extract(s,'$.sessions')),'rates',json(json_extract(s,'$.rates')),
+ 'policies',json(json_extract(s,'$.policies')),'subjects',json(json_extract(s,'$.subjects'))) AS snapshot FROM original`).get(legacyRaw).snapshot:legacyRaw;
+check(()=>assert.deepEqual(Object.keys(JSON.parse(legacyRaw)),Object.keys(JSON.parse(legacySnapshot))));
+check(()=>assert.equal(snapshot,legacySnapshot,'NULL legacy source snapshot stays byte-identical to the preceding release'));
+check(()=>assert.equal(JSON.parse(snapshot).student.name,'Legacy'));
+for(const key of ['plans','lessons','sessions','rates','policies','subjects'])check(()=>assert(Array.isArray(JSON.parse(snapshot)[key])));
 console.log(JSON.stringify({ok:true,checks,scope:'Actual billing route and SQL: allowance validation/history, planned monthly fees, explicit extra zero/manual amounts, schedule CAS, roles/tenant, legacy NULL and replacement/period boundaries',productionRequests:0}));

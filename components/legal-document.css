@@ -1,12 +1,16 @@
+.legal-reader #document-contents {scroll-margin-top:20px}
+.legal-reader .legal-up {display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--ui-caption);text-underline-offset:4px}
+.legal-reader .legal-sections p {max-width:74ch;line-height:1.75}
+.legal-reader .legal-sections section {scroll-margin-top:20px}
 /* Shared reading surface for every legal document and language. Body copy stays intact. */
 .legal-shell.legal-reader{min-height:100dvh;padding:0 24px 40px;background:var(--ui-bg);color:var(--ui-text);overflow-wrap:anywhere}
 .legal-reader *{box-sizing:border-box}
-.legal-reader .legal-topbar{max-width:960px;padding:20px 0;gap:12px;flex-wrap:wrap}
+.legal-reader .legal-topbar{max-width:var(--ui-reading-width,960px);padding:20px 0;gap:12px;flex-wrap:wrap}
 .legal-reader .legal-brand{color:var(--ui-brand-ink);font-size:22px;min-width:0}
 .legal-reader .legal-brand img{flex:none}
 .legal-reader .legal-topbar-tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .legal-reader .legal-back{display:inline-flex;align-items:center;min-height:44px;color:var(--ui-accent);font-size:14px}
-.legal-reader .legal-paper{max-width:960px;padding:32px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface);box-shadow:none}
+.legal-reader .legal-paper{max-width:var(--ui-reading-width,960px);padding:32px;border:1px solid var(--ui-border);border-radius:var(--ui-panel-radius);background:var(--ui-surface);box-shadow:none}
 .legal-reader .legal-document-head h1{margin:8px 0 14px;color:var(--ui-text);font-size:clamp(28px,4vw,36px)}
 .legal-reader .legal-document-head .eyebrow{color:var(--ui-muted);font-size:13px}
 .legal-reader .legal-summary{color:var(--ui-muted);font-size:16px;line-height:1.75}
@@ -33,3 +37,15 @@
 .legal-reader :is(a,summary,button):focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px;border-radius:4px}
 @media(max-width:650px){.legal-shell.legal-reader{padding:0 16px 28px}.legal-reader .legal-topbar{padding:16px 0}.legal-reader .legal-brand{font-size:20px}.legal-reader .legal-paper{padding:20px 16px}.legal-reader .legal-contents-desktop{display:none}.legal-reader .legal-contents-mobile{display:block}.legal-reader .legal-meta{flex-direction:column;gap:6px}.legal-reader .legal-document-head h1{font-size:28px}.legal-reader .legal-sections h2{font-size:19px}}
 @media print{.legal-shell.legal-reader{padding:0;background:#fff;color:#222}.legal-reader .legal-paper{max-width:none;padding:0;border:0;background:#fff}.legal-reader :is(.legal-topbar-tools,.legal-languages,.legal-contents-desktop,.legal-contents-mobile){display:none}.legal-reader .legal-brand,.legal-reader .legal-document-head h1,.legal-reader .legal-sections :is(h2,p){color:#222}.legal-reader :is(.legal-summary,.legal-meta,.legal-document-footer){color:#444}.legal-reader .legal-document-footer a{color:#222}}
+
+.legal-reader .legal-index {flex:none;min-width:2.1em;font-size:var(--ui-caption);font-variant-numeric:tabular-nums;color:var(--ui-muted)}
+.legal-reader .legal-sections section:target>h2 {color:var(--ui-accent)}
+.legal-reader .legal-sections section:focus-visible {outline:2px solid var(--ui-focus);outline-offset:5px}
+@media screen and (min-width:1050px){
+  .legal-reader .legal-paper:has(.legal-sections) {display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.7fr);gap:24px 36px;max-width:1100px}
+  .legal-reader .legal-document-head,.legal-reader .legal-document-footer {grid-column:1/-1}
+  .legal-reader #document-contents {align-self:start;position:sticky;top:20px;max-height:calc(100dvh - 40px);overflow:auto}
+  .legal-reader .legal-contents.legal-contents-desktop {grid-template-columns:1fr;padding:12px;margin:0}
+  .legal-reader .legal-contents.legal-contents-desktop a {line-height:1.45;min-height:38px;padding-block:6px}
+  .legal-reader .legal-sections {min-width:0}
+}

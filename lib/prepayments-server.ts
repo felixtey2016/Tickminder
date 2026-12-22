@@ -1,3 +1,4 @@
+import {transferKey} from './collection-reference';
 import type {Account} from './auth';
 import {learningDb} from './learning-server';
 import {billingDate,malaysiaDate} from './billing';
@@ -23,7 +24,8 @@ export async function savePrepayment(actor:Account,data:Record<string,unknown>):
  if(action==='settleInvoice')return settlePrepaymentInvoice(actor,data,operation,hash);
  if(data.balanceMode!==undefined&&data.balanceMode!=='hourly')throw new PrepaymentError('请选择有效余额用途');
  const db=learningDb(),now=new Date().toISOString(),execution=crypto.randomUUID(),a=prepaymentAuthority(actor,key),guard:PrepaymentGuard={sql:'EXISTS(SELECT 1 FROM prepayment_operations WHERE group_id=? AND operation_id=? AND execution_id=?)',args:[gid,operation,execution]};
- let result:PrepaymentResult={ok:true},live='1',liveArgs:unknown[]=[],studentId='',statements:D1PreparedStatement[]=[],audit:Record<string,unknown>={action};
+ const liveArgs:unknown[]=[],statements:D1PreparedStatement[]=[];
+ let result:PrepaymentResult={ok:true},live='1',studentId='',audit:Record<string,unknown>={action};
  const when=(sql:string,...args:unknown[])=>{live+=' AND ('+sql+')';liveArgs.push(...args);};
  const guarded=(sql:string,args:unknown[])=>db.prepare(sql+' WHERE '+guard.sql).bind(...args,...guard.args);
  if(['saveRequest','issueRequest','deleteRequest','voidRequest'].includes(action)){
@@ -81,6 +83,7 @@ export async function savePrepayment(actor:Account,data:Record<string,unknown>):
   const eventId=crypto.randomUUID(),reason=limited(data.reason,1000,'原因',['refund','reversePayment','release'].includes(action)),notes=limited(data.notes,1000,'内部备注'),reference=limited(data.reference,160,'参考号');
   let value=0,paymentId='',invoiceId:string|null=null,allocationId:string|null=null,invoiceRevision:number|null=null,kind='payment',occurredAt=now,method:PaymentMethod|''='',requestId:string|null=null;
   if(action==='recordPayment'){
+   if(reference){when('NOT EXISTS(SELECT 1 FROM invoice_finance_operations WHERE group_id=? AND operation_id=?)',gid,await transferKey(reference));}
    value=cents(data.amountCents);if(!PAYMENT_METHODS.includes(data.method as PaymentMethod))throw new PrepaymentError('请选择有效收款方式');method=data.method as PaymentMethod;occurredAt=timestamp(data.paidAt,now);paymentId=crypto.randomUUID();requestId=data.requestId?id(data.requestId,'预收费单'):null;
    if(requestId){const request=await storedPrepaymentRequest(actor,requestId,key);if(request.studentId!==studentId||request.status!=='issued')throw new PrepaymentError('预收费单不属于该学生或已作废',409);when("EXISTS(SELECT 1 FROM prepayment_requests WHERE group_id=? AND id=? AND student_id=? AND status='issued')",gid,requestId,studentId);}
    else if(data.balanceMode==='hourly'){const source=await amountRequestSource(actor,studentId,key);if(!advanceModes(source.basis,now).advanceEligible){const state=await prepaymentAccountState(actor,studentId,key);if(!state.summary.advanceEligible)throw new PrepaymentError('此学生没有当前有效的小时收费配对或历史小时欠费；月费请直接登记正式账单收款',409);when(`(${prepaymentAccountBasisSql})=?`,...state.basisArgs,state.basis);if(state.nextBoundary)when("julianday('now')<julianday(?)",state.nextBoundary);}when(`(${prepaymentAmountBasisSql})=?`,...source.args,source.basis);when("date('now','+8 hours')=?",malaysiaDate(now));}

@@ -44,7 +44,7 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       style={{ ...style, zIndex: layer }}
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-[var(--ui-scrim)] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
         className
       )}
       {...props}
@@ -60,12 +60,14 @@ function DialogContent({
   showCloseButton = true,
   closeDisabled = false,
   layout = "default",
+  placement = "center",
   onScroll,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   closeDisabled?: boolean
   layout?: "default" | "framed"
+  placement?: "center" | "bottom"
   overlayClassName?: string
 }) {
   const layer = useModalLayer()
@@ -81,7 +83,8 @@ function DialogContent({
           onScroll?.(event)
         }}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          placement === "bottom" ? "inset-x-0 bottom-0 mx-auto" : "top-[50%] left-[50%] translate-x-[-50%] translate-y-[-50%]",
+          "fixed z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[var(--ui-panel-radius)] border bg-background p-4 shadow-[var(--ui-elevation)] sm:p-6 duration-[var(--ui-fast)] outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
           className
         )}
         {...props}
@@ -105,8 +108,63 @@ function DialogContent({
   )
 }
 
+// The keyboard can reduce the visual viewport without resizing the layout
+// viewport. One observer per open framed dialog keeps its title and actions
+// reachable. Pinch zoom remains under browser control.
+function useDialogViewport(body: React.RefObject<HTMLDivElement | null>) {
+  React.useEffect(() => {
+    const scroller = body.current
+    const panel = scroller?.closest<HTMLElement>('[data-slot="dialog-content"][data-layout="framed"]')
+    const visual = window.visualViewport
+    if (!visual || !panel || !scroller) return
+
+    let frame = 0
+    const clear = () => {
+      panel.style.removeProperty("--dialog-visible-height")
+      panel.style.removeProperty("--dialog-visible-center")
+    }
+    const update = () => {
+      frame = 0
+      const active = document.activeElement
+      if (Math.abs(visual.scale - 1) > 0.01 || window.innerWidth > 1023 ||
+          visual.height >= window.innerHeight - 1 || visual.height < 1) {
+        clear()
+        return
+      }
+      panel.style.setProperty("--dialog-visible-height", visual.height + "px")
+      panel.style.setProperty("--dialog-visible-center", (visual.offsetTop + visual.height / 2) + "px")
+      if (!(active instanceof HTMLElement) || !scroller.contains(active) || active === scroller) return
+      const field = active.getBoundingClientRect()
+      const space = scroller.getBoundingClientRect()
+      const label = active.closest("label")?.getBoundingClientRect()
+      const bounds = label && label.height + 16 <= space.height ? label : field
+      if (bounds.top < space.top + 8 || bounds.height + 16 > space.height) {
+        scroller.scrollTop += bounds.top - space.top - 8
+      } else if (bounds.bottom > space.bottom - 8) {
+        scroller.scrollTop += bounds.bottom - space.bottom + 8
+      }
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
+    schedule()
+    scroller.addEventListener("focusin", schedule)
+    visual.addEventListener("resize", schedule)
+    visual.addEventListener("scroll", schedule)
+    window.addEventListener("resize", schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      scroller.removeEventListener("focusin", schedule)
+      visual.removeEventListener("resize", schedule)
+      visual.removeEventListener("scroll", schedule)
+      window.removeEventListener("resize", schedule)
+      clear()
+    }
+  }, [body])
+}
+
 function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-body" className={cn("dialog-scroll-body", className)} {...props}/>
+  const body = React.useRef<HTMLDivElement>(null)
+  useDialogViewport(body)
+  return <div ref={body} data-slot="dialog-body" tabIndex={0} className={cn("dialog-scroll-body", className)} {...props}/>
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {

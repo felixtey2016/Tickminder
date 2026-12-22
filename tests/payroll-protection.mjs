@@ -10,8 +10,10 @@ globalThis.fetch=async()=>{throw Error('Network forbidden in payroll protection 
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
 for(const file of fs.readdirSync(new URL('../drizzle/',import.meta.url)).filter(n=>n.endsWith('.sql')).sort())sqlite.exec(fs.readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
 let actor=null,beforeBatch=null,checks=0;
-function statement(sql,values=[]){const execute=()=>{assert(values.length<=100,'D1 binding limit');const s=sqlite.prepare(sql);return s.columns().length?{results:s.all(...values),meta:{changes:0}}:{results:[],meta:s.run(...values)};};return{bind:(...v)=>statement(sql,v),all:async()=>execute(),first:async()=>execute().results[0]||null,run:async()=>execute(),execute};}
-const db={prepare:statement,batch:async statements=>{beforeBatch?.();beforeBatch=null;sqlite.exec('BEGIN');try{const results=statements.map(s=>s.execute());sqlite.exec('COMMIT');return results;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
+function statement(sql,values=[]){const execute=()=>{assert(values.length<=100,'D1 binding limit');const s=sqlite.prepare(sql);return s.columns().length?{results:s.all(...values),meta:{changes:0}}:{results:[],meta:s.run(...values)};};return{sql,bind:(...v)=>statement(sql,v),all:async()=>execute(),first:async()=>execute().results[0]||null,run:async()=>execute(),execute};}
+const db={prepare:statement,batch:async statements=>{// Reads now use D1 batches too. Inject the race immediately before the first write.
+ if(beforeBatch && statements.some(s=>/^\s*(INSERT|UPDATE|DELETE)\b/i.test(s.sql))){beforeBatch();beforeBatch=null;}
+ sqlite.exec('BEGIN');try{const results=statements.map(s=>s.execute());sqlite.exec('COMMIT');return results;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
 const gid='delete-school',foreign='delete-foreign',now=new Date().toISOString(),owner={id:'delete-owner',role:'admin',email:'owner@delete.example.test',name:'Fictional owner',groupId:gid};
 globalThis.__payrollProtectionRuntime={
  learningDb:()=>db,currentBusinessAccount:async()=>actor,
@@ -40,11 +42,29 @@ sqlite.prepare("INSERT INTO class_sessions(id,group_id,session_type,teacher_name
 const generated=await payroll.savePayroll(owner,{action:'generate',teacherId:await payroll.payrollTeacherId(gid,'Salary History'),month:'2025-01',operationId:crypto.randomUUID()});
 const payBefore=sqlite.prepare('SELECT document_json FROM payroll_runs WHERE id=?').get(generated.payrollId).document_json;
 const snapshot=()=>JSON.stringify(['teachers','classrooms','payroll_teachers','payroll_rate_scopes','payroll_rate_versions','payroll_runs','payroll_operations'].map(table=>[table,sqlite.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()]));
-for(const [kind,id,message]of[['teacher','Rate History',/时薪设置或薪资历史/],['teacher','Salary History',/时薪设置或薪资历史/],['classroom','rate-class',/老师时薪设置/]]){
+for(const [kind,id,message]of[['teacher','Rate History',/时薪设置或薪资历史/],['teacher','Salary History',/时薪设置或薪资历史/]]){
  const before=snapshot(),preview=expect(await post({action:'previewDelete',kind,id}),200,'financial history preview');
  check(()=>assert.equal(preview.items.length,0));check(()=>assert.equal(preview.blocked.length,1));check(()=>assert.match(preview.blocked[0].error,message));
  const deleted=expect(await post({action:'permanentDelete',kind,id,confirm:true}),409,'financial history cannot be permanently deleted');check(()=>assert.match(deleted.error,message));check(()=>assert.equal(snapshot(),before,'blocked preview and delete leave all history unchanged'));
 }
+// The classroom-with-rates flow now retires instead of erasing. Verify
+// both the preview and the persisted record, including its historical pay.
+const keepClass = [{kind:'classroom',id:'rate-class'}];
+const preview = expect(await post({action:'previewDelete',entries:keepClass}),200,'protected class preview');
+check(()=>assert.equal(preview.blocked.length,0));
+check(()=>assert.equal(preview.items.length,1));
+check(()=>assert.equal(preview.items[0].effects.find(e=>e.table==='classrooms')?.action,'retain_history'));
+const classState=()=>sqlite.prepare('SELECT * FROM classrooms WHERE group_id=? AND id=?').get(gid,'rate-class');
+const protectedRows=()=>JSON.stringify(['payroll_teachers','payroll_rate_scopes','payroll_rate_versions','payroll_runs','payroll_operations']
+  .map(table=>[table,sqlite.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()]));
+const original=classState(),history=protectedRows();
+check(()=>assert.equal(original.archived,0));
+expect(await post({action:'permanentDelete',entries:keepClass,confirm:true,previewAt:preview.previewAt,fingerprint:preview.fingerprint}),200,'retire linked classroom');
+const retained=classState();
+check(()=>assert.equal(retained.archived,1));
+check(()=>assert.deepEqual({...retained},{...original,archived:1,updated_at:retained.updated_at}));
+check(()=>assert.equal(protectedRows(),history));
+check(()=>assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM classroom_retirements WHERE group_id=? AND classroom_id=? AND student_name=''").get(gid,'rate-class').n,1));
 // The roster's read-only configuration views must never create delete blockers.
 await payroll.payrollRates(owner,await payroll.payrollTeacherId(gid,'Read Only'));
 check(()=>assert.equal(sqlite.prepare('SELECT count(*) n FROM payroll_teachers WHERE group_id=? AND teacher_name=?').get(gid,'Read Only').n,0));
@@ -59,7 +79,7 @@ const entries=[{kind:'teacher',id:'Free Teacher'},{kind:'teacher',id:'Salary His
 beforeBatch=()=>sqlite.prepare('INSERT INTO payroll_teachers(id,group_id,teacher_name,created_at) VALUES(?,?,?,?)').run('race-teacher-financial',gid,'Race Teacher',now);
 const race=await post({action:'permanentDelete',kind:'teacher',id:'Race Teacher',confirm:true});check(()=>assert.notEqual(race.status,200));check(()=>assert(sqlite.prepare('SELECT 1 FROM teachers WHERE group_id=? AND name=?').get(gid,'Race Teacher')));check(()=>assert(sqlite.prepare('SELECT 1 FROM payroll_teachers WHERE id=?').get('race-teacher-financial')));
 beforeBatch=()=>sqlite.prepare('INSERT INTO payroll_rate_scopes(id,group_id,teacher_id,classroom_id,scope_key,revision,updated_at) VALUES(?,?,?,?,?,0,?)').run('race-class-scope',gid,sqlite.prepare('SELECT id FROM payroll_teachers WHERE group_id=? AND teacher_name=?').get(gid,'Rate History').id,'race-class','race-class',now);
-const classRace=await post({action:'permanentDelete',kind:'classroom',id:'race-class',confirm:true});check(()=>assert.notEqual(classRace.status,200));check(()=>assert(sqlite.prepare('SELECT 1 FROM classrooms WHERE id=?').get('race-class')));check(()=>assert(sqlite.prepare('SELECT 1 FROM payroll_rate_scopes WHERE id=?').get('race-class-scope')));
+const classRace=await post({action:'permanentDelete',kind:'classroom',id:'race-class',confirm:true});check(()=>assert.equal(beforeBatch,null));check(()=>assert.notEqual(classRace.status,200));check(()=>assert.equal(sqlite.prepare("SELECT archived FROM classrooms WHERE id='race-class'").get().archived,0));check(()=>assert(sqlite.prepare('SELECT 1 FROM classrooms WHERE id=?').get('race-class')));check(()=>assert(sqlite.prepare('SELECT 1 FROM payroll_rate_scopes WHERE id=?').get('race-class-scope')));
 check(()=>assert.equal(sqlite.prepare('SELECT document_json FROM payroll_runs WHERE id=?').get(generated.payrollId).document_json,payBefore,'salary draft is retained byte-for-byte'));
 
 // Audit each new ORM table against the real cumulative migrations. Test actual

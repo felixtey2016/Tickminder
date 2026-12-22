@@ -12,12 +12,6 @@
 .workspace :is(.learning-card-actions,.learning-file-actions,.content-actions,.folder-toolbar-actions) { min-width: 0; max-width: 100%; }
 .workspace :is(.learning-card-actions,.learning-file-actions,.content-actions,.folder-toolbar-actions) > :is(button,a) { min-height: 44px; max-width: 100%; }
 .classroom-intro { align-items: flex-start; flex-wrap: wrap; }
-.classroom-picker:not([open]) { padding-block: 12px; }
-.classroom-picker > .classroom-picker-summary { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 650; cursor: pointer; list-style: none; }
-.classroom-picker > .classroom-picker-summary::-webkit-details-marker { display: none; }
-.classroom-picker > .classroom-picker-summary > svg:last-child { margin-left: auto; flex: none; transition: transform .15s; }
-.classroom-picker[open] > .classroom-picker-summary { margin-bottom: 16px; }
-.classroom-picker[open] > .classroom-picker-summary > svg:last-child { transform: rotate(180deg); }
 .classroom-picker-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-bottom: 16px; }
 .classroom-intro-copy { flex: 1 1 240px; min-width: 0; display: grid; gap: 6px; }
 .classroom-intro-copy :is(h2,p) { margin: 0; overflow-wrap: anywhere; }

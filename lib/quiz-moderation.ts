@@ -3,7 +3,9 @@ import {learningDb} from './learning-server';
 import {requireGroup} from './group-data';
 import {isOwnerAccount} from './owner';
 import {ownerAuthorityGuard} from './admin-authority';
-import {requireAdminPermission,adminPermissionStatements} from './admin-permission-access';
+import type {QuizKey} from './quiz';
+import type {QuizSharingMode} from './quiz-sharing';
+import {adminPermissionPredicate,requireAdminPermission,adminPermissionStatements} from './admin-permission-access';
 import {operationHash} from './learning-operations';
 import {checkQuiz,QuizError} from './quiz';
 import {quizAuthority,quizAuthorityValues,quizKeys} from './quiz-server';
@@ -38,6 +40,43 @@ function eventStatements(a:Account,o:Operation,groupId:string,quizId:string,enti
  ];}
 async function commit(statements:D1PreparedStatement[],index=0){const result=await learningDb().batch(statements);if(result[index]?.meta.changes!==1)throw new QuizError('quiz.conflict',409);}
 
+// Owner editor only. Keep answer keys, publication history and recipient IDs out
+// of the student preview query. Tie this read to the exact version authorized by readQuiz.
+export async function readOwnerQuizEditor(a:Account,quizId:string,versionId:string){
+ if(!['teacher','admin'].includes(a.role)||!a.groupId)throw new QuizError('quiz.forbidden',403);
+ const permission=adminPermissionPredicate(a,'quizzes.view');
+ type EditorRow=PublicationRow&{
+  editor_keys:string|null;editor_mode:QuizSharingMode|null;editor_revision:number|null;
+  recipient_ids:string;public_id:string|null;
+ };
+ const row=await learningDb().prepare(`SELECT ${publicationFields},
+   k.answers_json AS editor_keys,policy.mode AS editor_mode,policy.revision AS editor_revision,
+   (SELECT json_group_array(account_id) FROM (
+     SELECT account_id FROM quiz_share_recipients
+     WHERE quiz_id=q.id AND group_id=q.group_id ORDER BY account_id
+   )) AS recipient_ids,
+   (SELECT av.id FROM quiz_versions av WHERE av.quiz_id=q.id AND av.group_id=q.group_id
+     AND av.revision=q.shared_revision AND ${quizPublicVersionSql('q','av')}) AS public_id
+  FROM quizzes q
+  JOIN quiz_versions current_version ON current_version.quiz_id=q.id AND current_version.group_id=q.group_id
+   AND current_version.revision=q.revision AND current_version.id=?
+  LEFT JOIN quiz_answer_keys k ON k.version_id=current_version.id
+  LEFT JOIN quiz_share_settings policy ON policy.quiz_id=q.id AND policy.group_id=q.group_id
+  LEFT JOIN quiz_publications p ON p.id=(
+    SELECT latest.id FROM quiz_publications latest WHERE latest.quiz_id=q.id
+      AND latest.group_id=q.group_id ORDER BY latest.created_at DESC,latest.id DESC LIMIT 1)
+  LEFT JOIN quiz_versions v ON v.id=p.version_id AND v.quiz_id=q.id AND v.group_id=q.group_id
+  WHERE q.id=? AND q.group_id=? AND q.owner_id=? AND q.deleted_at IS NULL AND ${permission.sql}`)
+  .bind(versionId,quizId,a.groupId,a.id,...permission.args).first<EditorRow>();
+ if(!row)throw new QuizError('quiz.notFound',404);
+ if(!row.editor_keys)throw new QuizError('quiz.unavailable',503);
+ const moderation:QuizModerationSummary={
+  latest:row.id&&row.quiz_revision!=null?publication(row):null,publicVersionId:row.public_id,blockedAt:row.public_blocked_at
+ };
+ return {keys:JSON.parse(row.editor_keys) as QuizKey[],moderation,sharing:{
+  mode:row.editor_mode,revision:row.editor_revision,recipientIds:JSON.parse(row.recipient_ids) as string[]
+ }};
+}
 export async function readQuizModeration(a:Account,quizId:string):Promise<QuizModerationSummary>{
  const db=learningDb(),q=await db.prepare('SELECT owner_id,group_id,shared_revision,public_blocked_at FROM quizzes WHERE id=?').bind(quizId).first<{owner_id:string;group_id:string;shared_revision:number|null;public_blocked_at:string|null}>();
  if(!q||!isOwnerAccount(a)&&(q.owner_id!==a.id||q.group_id!==a.groupId))throw new QuizError('quiz.notFound',404);

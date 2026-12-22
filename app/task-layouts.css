@@ -1,0 +1,235 @@
+/* Direction A. Organise tasks by role and keep the study links secondary. */
+.four-entry-shell .navigation-hub {
+  --hub-gap: clamp(14px,2vw,24px);
+  gap:var(--hub-gap);
+  align-items:start;
+}
+.four-entry-shell .navigation-hub-section {gap:var(--ui-space-2)}
+.four-entry-shell .navigation-hub-section > h2 {
+  font-size:var(--ui-label);
+  line-height:1.45;
+  color:var(--ui-muted);
+  font-weight:var(--ui-weight-section);
+}
+.four-entry-shell .navigation-hub-grid {
+  gap:0;
+  background:var(--ui-surface);
+  border:1px solid var(--ui-border);
+  border-radius:var(--ui-panel-radius);
+}
+.four-entry-shell .navigation-hub-grid > .navigation-hub-item {
+  min-height:62px;
+  background:transparent;
+  border:none;
+  border-radius:0;
+  padding:12px 16px;
+  gap:10px;
+  overflow-wrap:anywhere;
+}
+.four-entry-shell .navigation-hub-grid > :nth-child(even){border-inline-start:1px solid var(--ui-border)}
+.four-entry-shell .navigation-hub-grid > :nth-child(n+3){border-block-start:1px solid var(--ui-border)}
+.four-entry-shell .navigation-hub-grid > :last-child:nth-child(odd){grid-column:1/-1}
+.four-entry-shell .navigation-hub-grid > .navigation-hub-item:is(:hover,:focus-visible) {
+  background:var(--ui-accent-soft);
+  color:var(--ui-accent);
+  border-radius:var(--ui-control-radius);
+  outline-offset:-3px;
+}
+.four-entry-shell .navigation-hub-list > .navigation-hub-item {min-height:58px;padding:12px 16px}
+.four-entry-shell .navigation-hub .navigation-hub-learning {
+  border-top:1px solid var(--ui-border);
+  padding-top:var(--ui-space-4);
+  gap:var(--ui-space-3);
+}
+.four-entry-shell .navigation-hub-learning:not(:has(a,button)),
+.four-entry-shell .navigation-hub-utilities:not(:has(a,button)) {display:none}
+.four-entry-shell .navigation-hub-utilities .legal-links a {min-height:var(--ui-touch)}
+.four-entry-shell .navigation-hub-utilities .navigation-hub-actions>[data-testid="hub-signout"] {color:var(--ui-danger-text)}
+.four-entry-shell .navigation-hub :is(strong,small) {overflow-wrap:anywhere}
+@media (min-width:1000px) {
+  .four-entry-shell .navigation-hub:has(.navigation-hub-learning) {
+    max-width:var(--ui-workspace-width);
+    grid-template-columns:minmax(0,1.7fr) minmax(254px,1fr);
+  }
+  .four-entry-shell .navigation-hub > :is(.navigation-hub-heading,.navigation-hub-section,.navigation-hub-utilities) {grid-column:1}
+  .four-entry-shell .navigation-hub > .navigation-hub-learning {
+    grid-area:1 / 2 / span 3 / 3;
+    padding:0 0 0 var(--hub-gap);
+    border-left:1px solid var(--ui-border);
+    border-top:0;
+  }
+  /* The sidebar is narrower than a home dashboard, even on a wide viewport. */
+  .four-entry-shell .navigation-hub-learning .tickminder-study-section,
+  .four-entry-shell .navigation-hub-learning .tickminder-learning-links {grid-template-columns:minmax(0,1fr)}
+  .four-entry-shell .navigation-hub-learning .tickminder-study-feature strong {overflow-wrap:normal;word-break:normal;text-wrap:balance}
+  .four-entry-shell .navigation-hub-learning .tickminder-study-feature img {width:36px;height:36px}
+  .four-entry-shell .navigation-hub .navigation-hub-learning .navigation-hub-item {min-height:60px;padding:10px 14px}
+  .four-entry-shell .navigation-hub .navigation-hub-learning .product-entry-brand img {max-height:36px}
+}
+@media(max-width:600px) {
+  .four-entry-shell .navigation-hub-grid>.navigation-hub-item {padding:10px 12px;gap:7px;min-height:58px}
+  .four-entry-shell .navigation-hub-section .navigation-hub-icon svg {width:19px;height:19px}
+  .four-entry-shell .navigation-hub :is(.navigation-hub-list .navigation-hub-item,.tickminder-study-feature) {min-height:54px;padding:10px 12px}
+  .four-entry-shell .navigation-hub .tickminder-learning-links {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .four-entry-shell .navigation-hub .tickminder-learning-links>a:last-child:nth-child(odd) {grid-column:1/-1}
+  .four-entry-shell .navigation-hub .tickminder-learning-links>a {min-height:52px}
+}
+@media(max-width:359px) {
+  .four-entry-shell .navigation-hub .navigation-hub-grid {grid-template-columns:1fr}
+  .four-entry-shell .navigation-hub-grid > .navigation-hub-item + .navigation-hub-item {border-inline-start:0;border-top:1px solid var(--ui-border)}
+}
+
+/* Account and directory pages */
+:is(.four-entry-shell,.ticklearn-settings) .account-settings-compact {align-items:start;gap:var(--ui-row-gap)}
+:is(.four-entry-shell,.ticklearn-settings) .account-settings-compact :is(.account-summary-fields dd,.settings-disclosure summary>span,.account-summary-name) {overflow-wrap:anywhere;min-width:0}
+:is(.four-entry-shell,.ticklearn-settings) .account-settings-compact .settings-disclosure>summary {
+  min-height:var(--ui-touch);
+  font-weight:var(--ui-weight-label);
+  scroll-margin-block:96px calc(90px + env(safe-area-inset-bottom,0px));
+}
+:is(.four-entry-shell,.ticklearn-settings) .settings-disclosure[open]>summary {color:var(--ui-accent)}
+:is(.four-entry-shell,.ticklearn-settings) .settings-disclosure>summary:focus-visible {outline-offset:-2px}
+:is(.four-entry-shell,.ticklearn-settings) .account-settings-compact .account-profile-heading {align-items:flex-start}
+:is(.four-entry-shell,.ticklearn-settings) .account-settings-compact .account-login-methods {line-height:1.55}
+@media(min-width:1100px) {
+  .four-entry-shell .workspace:has(.account-settings-compact) :is(.settings-compact,.account-settings-compact),
+  .ticklearn-app-view .ticklearn-settings:has(.account-settings-compact) {max-width:var(--ui-workspace-width);width:100%}
+  :is(.four-entry-shell .workspace,.ticklearn-settings) .account-settings-compact {
+    display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    gap:var(--ui-space-3) var(--ui-space-5);
+  }
+  :is(.four-entry-shell .workspace,.ticklearn-settings) .account-settings-compact > .account-settings {
+    grid-column:1;grid-row:1/span 6;min-width:0;max-width:none;width:100%;
+  }
+  :is(.four-entry-shell .workspace,.ticklearn-settings) .account-settings-compact > :not(.account-settings) {
+    grid-column:2;min-width:0;margin-block:0;
+  }
+}
+.four-entry-shell :is(.directory-person-identity,.account-profile-heading,.audit-record-title,.audit-record-meta,.people-row-details,.user-actions,.field-hint) {min-width:0;overflow-wrap:anywhere}
+.four-entry-shell .directory-toolbar :is(a,button),.four-entry-shell .people-row-details>summary {min-height:var(--ui-touch)}
+.four-entry-shell :is(.people-row-details,.group-invitation) > summary {scroll-margin-block:96px}
+.four-entry-shell .people-row-details[open]>summary {color:var(--ui-accent)}
+.four-entry-shell .panel.audit-history .empty {display:grid;justify-items:center;gap:12px;padding:20px 12px}
+.four-entry-shell .audit-change :is(dt,dd,code),.four-entry-shell .audit-record-identifiers code {overflow-wrap:anywhere;white-space:normal}
+.four-entry-shell .audit-history .audit-pagination {gap:8px;align-items:center;flex-wrap:wrap}
+.four-entry-shell .audit-history .audit-page-status {font-variant-numeric:tabular-nums}
+.four-entry-shell .audit-history .audit-help {line-height:1.6;max-width:var(--ui-measure)}
+.four-entry-shell .audit-history .audit-filters {align-items:end}
+.four-entry-shell .audit-history .filter-panel>summary {min-height:var(--ui-touch)}
+@media(max-width:600px){
+  .four-entry-shell .audit-history .audit-change {grid-template-columns:1fr}
+  .four-entry-shell .audit-history .activity-item > summary {display:grid;grid-template-columns:1fr;gap:6px}
+  .four-entry-shell .audit-history .audit-record-meta {text-align:start}
+  .four-entry-shell .audit-history .audit-filter-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .four-entry-shell .audit-history .audit-pagination > button {min-height:var(--ui-touch)}
+}
+
+/* Classroom, homework and family views */
+.four-entry-shell :is(.homework-tasks-workspace,.teaching-resources,.classrooms-page,.parents-workspace,.classroom-material-browser,.learning-browser-detail,.learning-browser-list,.recordings-workspace,.learning-homework-workspace) {min-width:0}
+.four-entry-shell :is(.classroom-tabs,.homework-tasks-tabs,.parents-course-tabs) [role=tab] {min-height:var(--ui-touch)}
+.four-entry-shell :is(.classroom-tabs,.homework-tasks-tabs,.parents-course-tabs) [role=tab]:focus-visible {outline-offset:-3px}
+.four-entry-shell .learning-browser .learning-browser-detail-nav {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--ui-border);padding-bottom:10px;margin-bottom:16px}
+.four-entry-shell .learning-browser .learning-browser-detail-nav button {min-height:var(--ui-touch)}
+.four-entry-shell .learning-stepper {display:inline-flex;align-items:center;gap:9px;font-size:var(--ui-caption);font-variant-numeric:tabular-nums}
+.four-entry-shell .learning-stepper button {width:var(--ui-touch);height:var(--ui-touch);padding:0}
+.four-entry-shell .learning-browser-row-copy strong {line-height:1.45;overflow-wrap:anywhere}
+.four-entry-shell .learning-browser-detail :is(p,li,.prose) {line-height:1.7;overflow-wrap:anywhere}
+.four-entry-shell .learning-browser-row[aria-pressed=true] {box-shadow:inset 3px 0 var(--ui-accent)}
+.four-entry-shell .parents-workspace .parents-empty {line-height:1.55;color:var(--ui-muted);padding-block:18px}
+.four-entry-shell .parents-workspace :is(.parents-actions,.parents-course-tabs)>button {min-height:var(--ui-touch)}
+.four-entry-shell .parents-workspace .parents-head {align-items:center;gap:var(--ui-space-2)}
+.four-entry-shell .parent-calendar.course-wave2 .parent-calendar-day:focus-visible {outline:3px solid var(--ui-focus);outline-offset:-3px}
+.four-entry-shell .parent-calendar.course-wave2 .parent-calendar-day[aria-pressed=true] {border-color:var(--ui-accent);background:var(--ui-accent-soft);color:var(--ui-accent)}
+.four-entry-shell .parents-workspace .parents-actions {flex-wrap:wrap}
+.four-entry-shell .parents-filter-refresh {min-height:var(--ui-touch)}
+@media(max-width:540px){
+  .four-entry-shell .learning-browser .learning-browser-detail-nav>button {padding-inline:8px}
+  .four-entry-shell .parents-workspace .parents-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .four-entry-shell .parents-workspace .parents-actions>button {min-width:0;white-space:normal;line-height:1.4}
+  .four-entry-shell .parents-workspace .parents-actions>button:last-child:nth-child(odd){grid-column:1/-1}
+  .four-entry-shell .parents-workspace .parents-filters {gap:10px}
+  .four-entry-shell .parents-workspace .parents-single-child {padding-block:10px}
+}
+@media(max-width:359px){
+  .four-entry-shell .learning-browser .learning-browser-detail-nav {justify-content:center}
+}
+
+/* Teaching and finance stay dense at a desk. Mobile actions remain visible. */
+.four-entry-shell .teaching-statistics .teaching-stat-filters {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;
+  gap:var(--ui-space-3);align-items:end;
+  background:var(--ui-surface);border:1px solid var(--ui-border);
+  border-radius:var(--ui-panel-radius);padding:var(--ui-space-4);
+}
+.four-entry-shell .teaching-statistics .teaching-stat-filters>label {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;
+  font-weight:var(--ui-weight-label);font-size:var(--ui-caption);min-width:0;
+}
+.four-entry-shell .teaching-stat-filters :is(select,.month-field) {width:100%;min-width:0}
+.four-entry-shell .teaching-stat-filters .stat-clear {min-height:var(--ui-touch)}
+.four-entry-shell .teaching-statistics :is(.teaching-stat-card strong,td) {font-variant-numeric:tabular-nums}
+.four-entry-shell .teaching-statistics .teaching-stat-table-wrap {max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.four-entry-shell .teaching-stat-table-wrap:focus-visible {outline:2px solid var(--ui-focus);outline-offset:1px}
+.four-entry-shell .teaching-statistics :is(.teaching-stat-data,.teaching-stat-chart,.teaching-stat-rules) > summary {min-height:var(--ui-touch);line-height:1.45}
+.four-entry-shell :is(.course-query-stack,.timetable-filters,.timetable-summary,.timetable-actions,.teaching-hours,.class-session-mode) {min-width:0}
+.four-entry-shell .course-query-stack .course-query-filterbar .filter-panel:only-child {flex:1 1 100%}
+.four-entry-shell .course-query-stack .filter-panel[open] {border-color:var(--ui-control-line)}
+.four-entry-shell .course-query-stack .filter-panel[open]>summary {color:var(--ui-accent)}
+.four-entry-shell :is(.class-session-mode,.course-type-switch,.course-query-filterbar) :is(button,summary) {min-height:var(--ui-touch);line-height:1.4}
+.four-entry-shell :is(.billing-workspace,.finance-workspace,.finance-compact,.invoice-workspace,.expenses-workspace,.prepayments-workspace,.tuition-student-card,.payroll-workspace) {min-width:0}
+.four-entry-shell .finance-workspace :is(td,dd,strong,.metric,.status) {font-variant-numeric:tabular-nums}
+.four-entry-shell .finance-workspace :is(.finance-area-navigation,.finance-secondary-navigation) button {min-height:var(--ui-touch);overflow-wrap:anywhere;white-space:normal;line-height:1.35}
+.four-entry-shell .finance-workspace :is(.tuition-card-actions,.tuition-card-heading,.billing-actions) {min-width:0;flex-wrap:wrap;gap:8px}
+.four-entry-shell .finance-workspace .tuition-card-metrics :is(dd,strong) {overflow-wrap:anywhere}
+.four-entry-shell .finance-workspace :is(.tuition-student-card,.billing-policy-content,.finance-layout-help)>summary {min-height:var(--ui-touch)}
+@media(max-width:1199px){
+  .four-entry-shell .teaching-statistics .teaching-stat-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .four-entry-shell .teaching-statistics .stat-clear {grid-column:1/-1;justify-self:end}
+}
+@media(max-width:700px) {
+  .four-entry-shell .teaching-statistics .teaching-stat-filters {gap:10px 8px;padding:12px}
+  .four-entry-shell .teaching-statistics .stat-clear {justify-self:stretch}
+  .four-entry-shell .teaching-stat-filters .native-month-value {font-size:var(--ui-caption);padding-inline:5px}
+  .four-entry-shell .finance-workspace.finance-three-areas .horizontal-menu:has(.finance-secondary-navigation) {min-width:0;padding:0}
+  .four-entry-shell .finance-workspace.finance-three-areas .horizontal-menu .finance-secondary-navigation {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:auto;
+    width:100%;overflow:visible;gap:4px;padding:4px;background:var(--ui-surface);
+    border-radius:var(--ui-panel-radius);border:1px solid var(--ui-border);
+  }
+  .four-entry-shell .finance-workspace.finance-three-areas .horizontal-menu .finance-secondary-navigation>button {
+    width:100%;min-width:0;height:auto;min-height:var(--ui-touch);padding:6px;
+    border:0;border-radius:var(--ui-control-radius);font-size:var(--ui-caption);color:var(--ui-muted);
+  }
+  .four-entry-shell .finance-workspace.finance-three-areas .horizontal-menu .finance-secondary-navigation>button[aria-current=page] {
+    color:var(--ui-accent);background:var(--ui-accent-soft);font-weight:var(--ui-weight-section);
+  }
+  .four-entry-shell .finance-secondary-navigation>button:last-child:nth-child(odd){grid-column:1/-1}
+  .four-entry-shell .finance-compact .finance-area-navigation>button {font-size:var(--ui-caption);min-width:0;padding-inline:6px}
+}
+@media(max-width:374px){
+  .four-entry-shell .teaching-statistics .teaching-stat-filters {grid-template-columns:1fr}
+}
+/* Shared read and interaction states. */
+.four-entry-shell .notification-inbox .notification-filters {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;align-items:end}
+.four-entry-shell .notification-inbox .notification-filters label {min-width:0}
+.four-entry-shell .notification-inbox .notification-filters select {width:100%;min-height:var(--ui-touch)}
+.four-entry-shell .notification-page .notification-empty {display:grid;justify-items:center;gap:12px;padding-block:20px}
+.four-entry-shell .notification-page .notification-empty p {margin:0;padding:0;text-align:center;line-height:1.6}
+.four-entry-shell .notification-page .notification-item-content {overflow-wrap:anywhere}
+.four-entry-shell .notification-page .notification-item.unread {border-inline-start:3px solid var(--ui-accent)}
+.four-entry-shell .notification-page .notification-device-settings > summary {min-height:var(--ui-touch)}
+.four-entry-shell .workspace :is(.page-state-empty,.page-state-loading) {min-height:0;gap:12px;max-width:100%;padding:clamp(20px,4vw,40px) 16px}
+.four-entry-shell .workspace .page-state-empty .mascot {max-width:92px;height:auto}
+.four-entry-shell .workspace .page-state-loading .mascot {max-width:64px;height:auto}
+.four-entry-shell .workspace .page-state-empty h2 {font-size:var(--ui-body);font-weight:var(--ui-weight-section)}
+.four-entry-shell .workspace .page-state :is(p,h2){overflow-wrap:anywhere;line-height:1.55}
+@media(max-width:359px){.four-entry-shell .notification-inbox .notification-filters {grid-template-columns:1fr}}
+[data-slot=dialog-content] :is([data-slot=dialog-title],[data-slot=dialog-description]) {text-align:start;overflow-wrap:anywhere}
+[data-slot=dialog-content] :is([role=alert],label,dd),.app-shell .form-action-summary {overflow-wrap:anywhere}
+[data-slot=dialog-content] :is(input,textarea,button,select,summary) {scroll-margin-block:72px calc(88px + env(safe-area-inset-bottom,0px))}
+[data-slot=dialog-content] [data-slot=dialog-footer] {align-items:stretch;gap:var(--ui-space-2)}
+@media(max-width:650px) {
+  [data-slot=dialog-content] [data-slot=dialog-footer]>button {min-height:var(--ui-touch);height:auto;white-space:normal;line-height:1.4}
+  .ticklearn-portal-card .ticklearn-form :is(input,textarea,select),.auth-card :is(input,textarea,select) {font-size:max(1rem,16px);scroll-margin-block:76px 104px}
+}

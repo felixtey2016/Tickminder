@@ -1,0 +1,42 @@
+.page-state {
+  display:flex; flex-direction:column; align-items:center; text-align:center;
+  padding:clamp(24px,4vw,40px) var(--ui-space-4); gap:var(--ui-space-3);
+  color:var(--ui-text); overflow-wrap:anywhere;
+}
+.page-state h2 {margin:0; font-size:var(--ui-section); line-height:1.45; font-weight:var(--ui-weight-section);}
+.page-state p {margin:0; color:var(--ui-muted); max-width:50ch; font-size:var(--ui-caption); line-height:var(--ui-reading-leading);}
+.page-state-error h2 {color:var(--ui-danger-text);}
+.page-state > button {margin-top:var(--ui-space-1);}
+.student-learning > .panel:has(.page-state-empty), .panel:has(> .page-state-success) { background: transparent; border: 0; padding: 0; }
+.page-skeleton {width:min(480px,100%); display:grid; gap:var(--ui-row-gap); margin-top:var(--ui-space-2);}
+.page-skeleton span {display:block; background:var(--ui-surface-muted); border-radius:var(--ui-status-radius); height:var(--ui-space-4);}
+.page-skeleton span:nth-child(2) {width:84%;}
+.page-skeleton span:nth-child(3) {width:64%;}
+
+.status {display:inline-block; padding:var(--ui-space-1) var(--ui-space-2); color:var(--ui-accent); background:var(--ui-accent-soft);
+  white-space:nowrap; font-weight:var(--ui-weight-label); font-size:var(--ui-caption); border-radius:var(--ui-status-radius);}
+:is(.status-completed,.status-present) {background:var(--ui-success-bg);color:var(--ui-success-text);}
+:is(.status-student_absent,.status-teacher_absent) {background:var(--ui-warning-bg);color:var(--ui-warning-text);}
+.status-cancelled {background:var(--ui-surface-muted);color:var(--ui-muted);}
+.action-notices:empty {display:contents;}
+.action-toast {
+  position:fixed; z-index:var(--ui-layer-toast); top:max(var(--ui-space-4),env(safe-area-inset-top)); left:50%;
+  width:fit-content; max-width:min(34rem,calc(100vw - 2 * var(--ui-space-3))); transform:translateX(-50%);
+  display:flex; align-items:center; gap:var(--ui-space-3);
+  padding:var(--ui-space-1) var(--ui-space-1) var(--ui-space-1) var(--ui-space-4);
+  font-size:var(--ui-caption); color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border);
+  border-radius:var(--ui-panel-radius); box-shadow:var(--ui-elevation); overflow-wrap:anywhere;
+}
+.action-toast-icon {flex:none; color:var(--ui-success-text);}
+.action-toast button {
+  display:grid; place-items:center; flex:none; width:var(--ui-touch); height:var(--ui-touch); margin-inline-start:auto;
+  background:transparent; color:var(--ui-muted); border:0; border-radius:var(--ui-control-radius); cursor:pointer;
+}
+.action-toast button:hover {background:var(--ui-surface-muted); color:var(--ui-text);}
+
+/* Keep the product name, appearance switch and notification actions reachable. */
+@media (max-width: 768px) {
+  body:has(.app-shell .topbar) .action-toast {
+    top: calc(env(safe-area-inset-top, 0px) + 76px);
+  }
+}

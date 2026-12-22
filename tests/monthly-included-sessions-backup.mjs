@@ -58,7 +58,12 @@ damaged('v40 cannot omit the allowance column even with no rows',copy=>{const ta
 for(const value of [0,-1,63,1.5,'4',true])damaged('invalid allowance '+JSON.stringify(value)+' is rejected',copy=>copy.tables.billing_rate_versions.rows.find(x=>x.id==='fictional-monthly-four').included_sessions=value);
 damaged('hourly rate cannot have a monthly allowance',copy=>copy.tables.billing_rate_versions.rows.find(x=>x.mode==='hour').included_sessions=4);
 damaged('a foreign tenant cannot take the rate version',copy=>copy.tables.billing_rate_versions.rows.find(x=>x.id==='fictional-monthly-four').group_id=groups[1]);
-check('future snapshots stay unsupported',()=>assert.equal(snapshotVersion({format:'timelyo-d1-v43'}),0));
+check('v43 is recognized but an incomplete export is rejected',()=>{
+ const incomplete={format:'timelyo-d1-v43',tables:{}};
+ assert.equal(snapshotVersion(incomplete),43);
+ assert.throws(()=>restoreInMemory(incomplete));
+});
+check('future snapshots stay unsupported',()=>assert.equal(snapshotVersion({format:'timelyo-d1-v44'}),0));
 const denied=await route.GET(new Request('https://fictional.example.test/api/backup-export'));
 check('anonymous backup access remains unavailable',()=>assert.equal(denied.status,404));
 db.close();delete globalThis.__monthlyBackup;

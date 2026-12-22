@@ -26,7 +26,7 @@ export {checkRestoredInvoiceFinance} from './invoice-finance-backup.mjs';
 // The source catalogue is self-contained. Reuse its strict parser so restored
 // settings cannot admit unknown actions, future modules or missing dependencies.
 const permissionSource=stripTypeScriptTypes(readFileSync(new URL('../lib/admin-permissions.ts',import.meta.url),'utf8'));
-const {normalizeAdminGrants:normalizeRestoredAdminGrants}=await import('data:text/javascript;base64,'+Buffer.from(permissionSource).toString('base64'));
+const {normalizeAdminGrants:normalizeRestoredAdminGrants,readStoredAdminGrants,LEGACY_ADMIN_GRANTS}=await import('data:text/javascript;base64,'+Buffer.from(permissionSource).toString('base64'));
 const recordingSource=stripTypeScriptTypes(readFileSync(new URL('../lib/recordings.ts',import.meta.url),'utf8'),{mode:'transform'});
 const {recordingDriveUrl,recordingDate}=await import('data:text/javascript;base64,'+Buffer.from(recordingSource).toString('base64'));
 const externalSource=stripTypeScriptTypes(readFileSync(new URL('../lib/backup-external-schema.ts',import.meta.url),'utf8'));
@@ -137,6 +137,10 @@ export function checkRestoredBillingStructure(db) {
  for(const row of db.prepare('SELECT * FROM billing_adjustments').all())if(!identifier(row.id)||!/^20\d\d-(?:0[1-9]|1[0-2])$/.test(row.month)||!text(row.line_id,512)||!integer(row.revision,1)||(row.amount_cents!==null&&!integer(row.amount_cents,0,100000000))||typeof row.basis_hash!=='string'||!/^[a-f0-9]{64}$/.test(row.basis_hash)||!text(row.reason,1000)||!text(row.actor_id,160)||!instant(row.created_at))fail();
  if(db.prepare('PRAGMA foreign_key_check').all().length)fail();
 }
+// 0032 seeded this exact sequence. Retired Sheet actions are inert on read.
+// This exception is for the original snapshot only, never a draft or a new profile.
+const oldAdminBaseline = [...LEGACY_ADMIN_GRANTS];
+oldAdminBaseline.splice(oldAdminBaseline.indexOf('audit.view'),0,'sheetSync.view','sheetSync.preview','sheetSync.commit');
 export function checkRestoredAdminPermissionsStructure(db) {
  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_permission_profiles'").get())return;
  const fail=()=>{throw Error('Restored administrator permission settings are invalid');};
@@ -147,7 +151,14 @@ export function checkRestoredAdminPermissionsStructure(db) {
   if(!Number.isSafeInteger(row.revision)||row.revision<1||!['legacy','new'].includes(row.origin)||typeof row.updated_at!=='string'||!Number.isFinite(Date.parse(row.updated_at))||(row.updated_by!==null&&(typeof row.updated_by!=='string'||!row.updated_by||row.updated_by.length>160)))fail();
   for(const field of ['grants_json','draft_grants_json']){
    if(field==='draft_grants_json'&&row[field]===null)continue;
-   try{const grants=JSON.parse(row[field]);if(JSON.stringify(normalizeRestoredAdminGrants(grants))!==JSON.stringify(grants))fail();}catch{fail();}
+   try{
+    const grants=JSON.parse(row[field]);
+    if(field==='grants_json' && row.origin==='legacy' && JSON.stringify(grants)===JSON.stringify(oldAdminBaseline)){
+     if(JSON.stringify(readStoredAdminGrants(grants))!==JSON.stringify(LEGACY_ADMIN_GRANTS))fail();
+     continue;
+    }
+    if(JSON.stringify(normalizeRestoredAdminGrants(grants))!==JSON.stringify(grants))fail();
+   }catch{fail();}
   }
  }
 }

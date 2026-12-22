@@ -20,6 +20,8 @@ const observed=new Set(),check=(condition,label)=>{assert(condition,label);check
 const entry=`import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {HomeDashboard} from './app/home-dashboard';
+import {setPrivateReadIdentity} from './lib/private-read-lifecycle';
+setPrivateReadIdentity('fictional-student','fictional-group');
 import {StudentCalendar} from './app/student-calendar';
 import {StudentLearning} from './app/learning-portal';
 import {QuizPracticeStart} from './app/quiz-practice-panel';
@@ -44,7 +46,7 @@ const navigate=destination=>window.fixtureEvents.navigations.push(destination);
 function App(){
  const [closed,setClosed]=useState(false);
  let content;
- if(view==='home')content=<HomeDashboard role={role} name='Fictional Student' taskCounts={{todayLessons:0,todayPendingAttendance:0,attention:0}} learning={learning} onNavigate={navigate}/>;
+ if(view==='home')content=<HomeDashboard role={role} name='Fictional Student' accountId='fictional-student' groupId='fictional-group' identityKey='fictional-student' onNavigate={navigate}/>;
  else if(view==='calendar')content=<StudentCalendar lessons={scenario==='content'?[lesson]:[]} proposals={[]} studyBlocks={[]} role={role} selectedDate='2026-10-31' loading={scenario==='loading'} onAddStudy={day=>window.fixtureEvents.study.push(day)} onEditStudy={()=>{}}/>;
  else if(view==='materials')content=<StudentLearning learning={learning} mutate={async()=>true} busy={false} onPlan={()=>{}} view='materials' inClassroom={scenario==='classroom'} onCalendar={()=>navigate('calendar')}/>;
  else if(view==='quiz-start')content=closed?<p data-testid='opened-attempt'>Attempt opened</p>:<QuizPracticeStart source={{id:'quiz-a',title:'Fictional practice',bank:true}} onClose={()=>{window.fixtureEvents.closed++;setClosed(true);}} onOpen={id=>{window.fixtureEvents.started.push(id);setClosed(true);}}/>;
@@ -74,6 +76,11 @@ async function openFixture(view,{width=390,language='en',scenario='',role='stude
   if(!url.pathname.startsWith('/api/')){await route.continue();return;}
   const method=route.request().method(),body=method==='GET'?null:route.request().postDataJSON();api.push({path:url.pathname,method,body});
   const fulfill=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+  if(url.pathname==='/api/home-summary'&&method==='GET')return fulfill({
+   accountId:'fictional-student',groupId:'fictional-group',today:{date:'2026-10-01',items:[],total:0},nextLesson:null,
+   taskCounts:{todayLessons:0,todayPendingAttendance:0,attention:0},navigationCounts:{attention:0},
+   learning:{pendingHomeworkCount:0,homeworkCount:0,nextStudy:null},nextRefreshAt:new Date(Date.now()+600000).toISOString()
+  });
   if(url.pathname==='/api/courses')return fulfill({items:[],page:1,pages:1,total:0,pageSize:20,revision:1});
   if(url.pathname==='/api/notifications'){
    if(method==='POST'&&['read','readAll'].includes(body.action)){notification={...notification,unreadCount:0,items:notification.items.map(item=>({...item,readAt:new Date().toISOString()}))};return fulfill({ok:true});}
@@ -130,6 +137,7 @@ try{
  for(const width of [320,390,1280])for(const language of ['en','zh']){
   const label=width+'/'+language;
   const home=await openFixture('home',{width,language});await home.page.locator('[data-mascot=hello]').waitFor();await home.page.waitForFunction(()=>document.querySelector('.home-compact-agenda')?.getAttribute('aria-busy')==='false');
+  check(home.api.filter(r=>r.path==='/api/home-summary'&&r.method==='GET').length===1,'Real home summary resolved once');
   check(await home.page.locator('.home-compact-intro').innerText().then(text=>text.includes('Fictional Student')),`home retains the student greeting (${label})`);
   await inspectImages(home,'student home '+label);
   check(await home.page.locator('.home-compact-agenda').evaluate(node=>node.getBoundingClientRect().top<innerHeight),`today's agenda remains in the first screen (${label})`);

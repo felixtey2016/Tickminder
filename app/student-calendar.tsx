@@ -1,4 +1,5 @@
 "use client";
+import {moveCalendarFocus} from '@/components/calendar-navigation';
 import {useDisplayPreferences} from '@/lib/use-display-preferences';
 import {orderedWeekdays} from '@/lib/display-preferences';
 import {displayFormatter} from '@/lib/display-preferences';
@@ -90,12 +91,13 @@ export function StudentCalendar({ lessons:sourceLessons, proposals, studyBlocks 
           </div>
         </div>
         <div className="student-calendar-weekdays">{orderedWeekdays(weekdays,preferences.weekStart).map(day => <span key={day}>{t(day)}</span>)}</div>
-        <div className="student-calendar-days">{days.map(day => {
+        <div className="student-calendar-days" role="group" aria-label={getLanguage()==='zh'?'选择日期，方向键移动，回车确认':'Choose a date. Use arrow keys to move and Enter to select.'}
+          onKeyDown={moveCalendarFocus}>{days.map(day => {
           const dayLessons = byDay.get(day) || [];
           const dayStudy = studyOnDay(day);
           const isToday = day === today;
           const isSelected = day === selectedDay;
-          return <button type="button" key={day} className={`student-calendar-day${day.slice(0, 7) !== visibleMonth ? " is-outside" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`} aria-label={`${day} · ${loading?t("正在加载…"):dayLessons.length} ${t("堂课")} · ${dayStudy.length} ${t("项学习安排")}`} aria-pressed={isSelected} onClick={() => chooseDay(day)}>
+          return <button type="button" key={day} data-calendar-date={day} className={`student-calendar-day${day.slice(0, 7) !== visibleMonth ? " is-outside" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`} aria-label={`${day} · ${loading?t("正在加载…"):dayLessons.length} ${t("堂课")} · ${dayStudy.length} ${t("项学习安排")}`} aria-current={isToday?'date':undefined} tabIndex={isSelected?0:-1} aria-pressed={isSelected} onClick={() => chooseDay(day)}>
             <span className="student-calendar-day-number">{Number(day.slice(8))}</span>
             <span className="student-calendar-day-events">{dayLessons.slice(0, 1).map(lesson => <span className={`student-calendar-event event-${lesson.status}`} key={lesson.id}><i aria-hidden="true"/>{time(lesson.plannedStart)} {lesson.subject}</span>)}{dayStudy.slice(0, 1).map(block => <span className="student-calendar-event event-study" key={block.id}><i aria-hidden="true"/>{time(block.startsAt)} {block.title}</span>)}{dayLessons.length + dayStudy.length > 2 && <small>+{dayLessons.length + dayStudy.length - 2}</small>}</span>
             {(dayLessons.length > 0 || dayStudy.length > 0) && <span className="student-calendar-dots" aria-hidden="true">{dayLessons.slice(0, 2).map(lesson => <i key={lesson.id} className={`event-${lesson.status}`}/>)}{dayStudy.slice(0, 1).map(block => <i key={block.id} className="event-study"/>)}</span>}
@@ -111,7 +113,7 @@ export function StudentCalendar({ lessons:sourceLessons, proposals, studyBlocks 
           {role!=="student"&&lesson.sessionType!=="group"&&sessionLessonTitle(lesson)&&<p className="student-day-lesson-identity">{sessionLessonTitle(lesson)}</p>}
           <p><span className="student-teacher-avatar" aria-hidden="true">{lesson.teacherName.charAt(0).toUpperCase()}</span>{lesson.teacherName}</p>
           <ClassSessionLabel lesson={lesson}/>{lesson.personalAttendance&&lesson.personalAttendance!=="pending"&&<small>{t("个人出席")} · {t(attendanceLabels[lesson.personalAttendance]||lesson.personalAttendance)}</small>}<OnlineLessonLink href={lesson.onlineLink}/>
-          {onRequestReschedule && lesson.sessionType!=="group" && lesson.status === "scheduled" && !pending.has(lesson.id) && <Button size="sm" variant="outline" disabled={busy} onClick={() => onRequestReschedule?.(lesson.id)}>{t("申请改期")}</Button>}
+          {onRequestReschedule && lesson.sessionType!=="group" && lesson.status === "scheduled" && !pending.has(lesson.id) && <Button className="calendar-reschedule" variant="outline" disabled={busy} onClick={() => onRequestReschedule?.(lesson.id)}>{t("申请改期")}</Button>}
           {renderActions?.(lesson.id)}
           <details className="course-row-details"><summary>{t("详情与记录")}</summary>{lesson.actualStart && lesson.actualEnd && <small>{t("实际时间")}：{time(lesson.actualStart)}–{time(lesson.actualEnd)}</small>}<LessonHistory lessonId={lesson.id}/></details>
           {pending.has(lesson.id) && <a className="student-lesson-pending" href="#student-reschedule" onClick={event => { if (onPending) { event.preventDefault(); onPending(lesson.id); } }}>{t(role === "admin" ? "待确认改期" : pending.get(lesson.id)!.requestedRole === role ? (role === "teacher" ? "等待学生确认" : "等待老师确认") : "待你确认改期")} · {dateLabel(malaysiaDay(pending.get(lesson.id)!.proposedStart), { month: "short", day: "numeric" })} {time(pending.get(lesson.id)!.proposedStart)} →</a>}

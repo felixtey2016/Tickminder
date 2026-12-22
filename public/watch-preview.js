@@ -5,20 +5,35 @@
   const t = (cn, en) => zh ? cn : en;
   const api = '/api/watch-preview/catalog';
   const appearance = document.documentElement.dataset;
-  const systemTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  // Use the same explicit preference and first-visit default as TickLearn.
+  function rememberAppearance(theme) {
+    const host=location.hostname;
+    const scope=['tickminder.com','tickminder-qa-ngedu.workers.dev'].find(domain=>
+      host===domain||host.endsWith('.'+domain));
+    try {
+      if(scope)document.cookie='ticklearn_theme='+theme+'; Max-Age=31536000; Domain='+scope+'; Path=/; Secure; SameSite=Lax';
+    } catch { /* Storage may be blocked. */ }
+  }
   const readTheme = () => {
     try {return localStorage.getItem('tickminder-watch-theme');} catch {return null;}
   };
   const preferences=$('watch-preferences-dialog');
   function applyAppearance() {
-    const shared=document.cookie.match(/(?:^|;\s*)ticklearn_theme=(light|dark)(?:;|$)/)?.[1];
+    let shared;
+    try {shared=document.cookie.match(/(?:^|;\s*)ticklearn_theme=(light|dark)(?:;|$)/)?.[1];} catch {}
     const savedTheme=readTheme();
-    appearance.theme=shared || appearance.theme || (savedTheme==='light'||savedTheme==='dark'?savedTheme:systemTheme);
+    appearance.theme=shared || appearance.theme || (savedTheme==='light'||savedTheme==='dark'?savedTheme:'light');
+    if(!shared)rememberAppearance(appearance.theme);
+    if(appearance.theme!==savedTheme){
+      try {localStorage.setItem('tickminder-watch-theme',appearance.theme);} catch {}
+    }
     for(const button of preferences?.querySelectorAll('[data-appearance]')??[]) {
       button.setAttribute('aria-pressed',String(button.dataset.appearance===appearance.theme));
     }
   }
   applyAppearance();
+  window.cookieStore?.addEventListener('change',applyAppearance);
+  window.addEventListener('focus',applyAppearance);
   window.addEventListener('pageshow',applyAppearance);
   document.addEventListener('visibilitychange',applyAppearance);
   $('watch-preferences')?.addEventListener('click',()=>preferences?.showModal());
@@ -31,6 +46,7 @@
       if(language!==(zh?'zh':'en')){
         const url=new URL(location.href);
         url.searchParams.set('lang',language);
+        url.searchParams.delete('learnLang');
         location.assign(url);
       }
       return;
@@ -39,7 +55,7 @@
     if(theme!=='light'&&theme!=='dark')return;
     appearance.theme = theme;
     document.cookie = '__Host-tickminder_watch_theme=' + appearance.theme + '; Max-Age=31536000; Path=/; Secure; SameSite=Lax';
-    document.cookie = 'ticklearn_theme=' + appearance.theme + '; Max-Age=31536000; Domain=tickminder.com; Path=/; Secure; SameSite=Lax';
+    rememberAppearance(theme);
     try {localStorage.setItem('tickminder-watch-theme', appearance.theme);} catch {}
     applyAppearance();
   });
@@ -59,6 +75,13 @@
   let type = ['short', 'lesson'].includes(initial.get('kind')) ? initial.get('kind') : '';
   let filters = Object.fromEntries(fields.map(([key, , limit]) => [key, (initial.get(key) || '').slice(0, limit)]));
   let pageRequest;
+  let failedCursor;
+  const pending = $('catalog-pending');
+  const failure = $('catalog-failure');
+  const retry = $('retry-catalog');
+  const retryFilters = $('retry-filters');
+  const readHint = t('请检查网络连接后重试。','Check your connection and try again.');
+  class LibraryError extends Error {}
   let facetRequest;
   let facets;
   let searchTimer;
@@ -97,7 +120,7 @@
         forbidden: t('没有管理视频的权限。','You do not have permission to manage videos.'),
         notFound: t('找不到该视频。', 'This video is unavailable.'),
       };
-      throw new Error(messages[result.error] || t('视频库暂时无法使用，请稍后重试。', 'The library is unavailable. Try again.'));
+      throw new LibraryError(messages[result.error] || t('视频库暂时无法使用，请稍后重试。', 'The library is unavailable. Try again.'));
     }
     return result;
   }
@@ -167,7 +190,11 @@
         first.href = pageLink(url);
         empty.append(first);
       } else if (filtered) {
-        empty.append(button(t('清除搜索和筛选','Clear search and filters'), 'quiet-button', clearFilters));
+        empty.append(element('p','muted',t('换个关键词，或清除筛选后再试。','Try another keyword or clear the filters.')));
+        empty.append(button(t('清除搜索和筛选','Clear search and filters'), 'quiet-button', () => {
+          clearFilters();
+          $('search').focus();
+        }));
       }
       grid.append(empty);
     }
@@ -195,20 +222,54 @@
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
-    if (url.href !== location.href) history.replaceState(null, '', url);
+    catalogURL = url.href;
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
     const source = new URL(url);
     if (after) {source.searchParams.delete('before');source.searchParams.set('after',after);}
     grid.setAttribute('aria-busy', 'true');
+    const recovering = document.activeElement === retry;
+    if (failure) failure.hidden = true;
+    if (pending) {
+      pending.hidden = false;
+      pending.querySelector('.video-grid').hidden = Boolean(after);
+    }
+    $('catalog-pages').hidden = true;
+    if (!after) {
+      grid.replaceChildren();
+      $('result-count').textContent = '';
+    }
     status('notice', message);
     try {
       const result = await request(api + source.search, {signal: controller.signal});
-      if (!controller.signal.aborted) renderResults(result, url, Boolean(after));
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(result?.videos)) throw new Error();
+      renderResults(result, url, Boolean(after));
+      if (recovering && document.activeElement === document.body) {
+        $('result-count').tabIndex = -1;
+        $('result-count').focus({preventScroll:true});
+      }
     } catch (error) {
-      if (!controller.signal.aborted) status('notice', error.message);
+      if (controller.signal.aborted) return;
+      const reason = error instanceof LibraryError ? error.message : readHint;
+      failedCursor = after;
+      if (failure) {
+        $('catalog-reason').textContent = reason;
+        failure.hidden = false;
+        if (recovering && document.activeElement === document.body) retry.focus({preventScroll:true});
+      } else status('notice', reason);
     } finally {
-      if (pageRequest === controller) {pageRequest = null;grid.setAttribute('aria-busy', 'false');}
+      if (pageRequest === controller) {
+        pageRequest = null;
+        grid.setAttribute('aria-busy', 'false');
+        if (pending) pending.hidden = true;
+      }
     }
   }
+
+  retry?.addEventListener('click', () => {
+    if (!pageRequest && !failure.hidden) void loadPage(false, $('notice').textContent, failedCursor);
+  });
+  retryFilters?.addEventListener('click', () => void loadFacets());
 
   function useFilter(key, value) {
     filters[key] = value.trim();
@@ -220,14 +281,28 @@
     if (facets || facetRequest) return;
     const controller = new AbortController();
     facetRequest = controller;
+    const recovering = document.activeElement === retryFilters;
+    if (retryFilters) retryFilters.hidden = true;
+    status('watch-filter-status', t('正在加载筛选项…','Loading filters…'));
     try {
       const result = await request('/api/watch-preview/facets', {signal:controller.signal});
       if (!controller.signal.aborted) {
+        if (!result?.facets) throw new Error();
         facets = result.facets;
+        status('watch-filter-status', '');
         renderFilters();
+        if (recovering && document.activeElement === document.body && !panel.hidden) {
+          ($('filter-fields').querySelector('button,input,select') || reset).focus();
+        }
       }
-    } catch (error) {
-      if (!controller.signal.aborted) status('notice', error.message);
+    } catch {
+      if (controller.signal.aborted) return;
+      const reason = t('筛选项暂时无法加载。已选条件仍然保留。','Filters are unavailable. Your selections are saved for this search.');
+      status(retryFilters || $('watch-filter-sheet').open ? 'watch-filter-status' : 'notice', reason);
+      if (retryFilters) {
+        retryFilters.hidden = false;
+        if (recovering && document.activeElement === document.body) retryFilters.focus();
+      }
     } finally {
       if (facetRequest === controller) facetRequest = null;
     }
@@ -385,11 +460,64 @@
     syncType();
     void loadPage(true);
   });
-  $('show-filters').addEventListener('click', () => {
-    $('filter-panel').hidden = !$('filter-panel').hidden;
-    const expanded = !$('filter-panel').hidden;
-    $('show-filters').setAttribute('aria-expanded', String(expanded));
-    if (expanded) void loadFacets();
+  // Reuse the original fields and their selection state in the native sheet.
+  const filterSheet = $('watch-filter-sheet');
+  const panel = $('filter-panel');
+  const filterTrigger = $('show-filters');
+  const reset = $('clear-filters');
+  const mobileFilter = window.matchMedia('(max-width: 700px), (max-width: 960px) and (max-height: 500px)');
+  let catalogURL = location.href;
+  // Back dismisses just the sheet. Live choices stay in the catalog URL.
+  function hideFilters() {
+    if (filterSheet.open) filterSheet.close();
+    panel.hidden = true;
+    filterTrigger.setAttribute('aria-expanded', 'false');
+    panel.append(reset);
+    filterSheet.after(panel);
+    filterTrigger.focus({preventScroll:true});
+  }
+  function closeFilters() {
+    if (filterSheet.open && history.state?.watchFiltersOpen) history.back();
+    else hideFilters();
+  }
+  function showFilterSheet() {
+    filterSheet.querySelector('.watch-filter-scroll').append(panel);
+    filterSheet.querySelector('.watch-filter-actions').prepend(reset);
+    status('watch-filter-status', facets ? '' : t('正在加载…','Loading…'));
+    filterSheet.showModal();
+  }
+  window.addEventListener('popstate', event => {
+    if (filterSheet.open && !event.state?.watchFiltersOpen) {
+      hideFilters();
+      if (location.href !== catalogURL) history.replaceState(event.state, '', catalogURL);
+    } else if (!filterSheet.open && event.state?.watchFiltersOpen) {
+      history.replaceState(event.state, '', catalogURL);
+      panel.hidden = false;
+      filterTrigger.setAttribute('aria-expanded', 'true');
+      showFilterSheet();
+      void loadFacets();
+    }
+  });
+  filterSheet.addEventListener('cancel', event => {event.preventDefault(); closeFilters();});
+  filterSheet.addEventListener('click', event => {
+    const bounds = filterSheet.getBoundingClientRect();
+    if (event.target === filterSheet && (event.clientY < bounds.top || event.clientX < bounds.left || event.clientX > bounds.right)) closeFilters();
+  });
+  $('close-watch-filters').addEventListener('click', closeFilters);
+  $('view-watch-results').addEventListener('click', closeFilters);
+  filterTrigger.addEventListener('click', () => {
+    if (!panel.hidden) {
+      panel.hidden = true;
+      filterTrigger.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    panel.hidden = false;
+    filterTrigger.setAttribute('aria-expanded', 'true');
+    if (mobileFilter.matches) {
+      if (!history.state?.watchFiltersOpen) history.pushState({...history.state, watchFiltersOpen:true}, '', location.href);
+      showFilterSheet();
+    }
+    void loadFacets();
   });
   $('clear-filters').addEventListener('click',clearFilters);
   if (form) {

@@ -1,0 +1,77 @@
+/* Shared reading, control and surface rules. Appearance owns both colour schemes.
+   Keep density local to tasks such as calendars, editors and the game viewport. */
+:where(h1, h2, h3, legend) { text-wrap: pretty; }
+:where(input, textarea, select, button) { font-family: inherit; }
+:where(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+:is(.app-shell, .auth-shell, .ticklearn-portal, .tikquiz-shell, [role=dialog])
+:is(button,a,summary,[role=tab],input,textarea,select):focus-visible {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: var(--ui-focus-space);
+  box-shadow: 0 0 0 2px var(--ui-focus-gap);
+}
+:is(.app-shell, .auth-shell, .ticklearn-portal, .tikquiz-shell, [role=dialog])
+:is(button,a,summary,[role=tab]) {
+  transition-property: background-color,color,border-color,box-shadow;
+  transition-duration: var(--ui-fast);
+  transition-timing-function: var(--ui-ease);
+}
+
+:is(.app-shell,.ticklearn-portal,.tikquiz-shell,[role=dialog]) :is(input[type=number],time,td,dd,.metric strong,.status,.badge) {
+  font-variant-numeric: tabular-nums;
+}
+.app-shell.shell-wave1 :is(.panel,.metric,.directory-group,.lesson-card,.filter-panel,.parent-home-today,.home-compact-agenda),
+.ticklearn-settings .panel, .tikquiz-shell .panel {
+  border-color: var(--ui-border);
+  border-radius: var(--ui-panel-radius);
+  box-shadow: none;
+}
+.app-shell.shell-wave1 :is(.page-head,.navigation-hub-heading,.home-compact-intro,.parents-head) h1,
+.auth-login-shell .auth-card h1,.ticklearn-settings h1 {
+  font-size: var(--ui-heading);
+  line-height: 1.35;
+  font-weight: var(--ui-weight-title);
+  letter-spacing: -.015em;
+}
+.app-shell.shell-wave1 :is(.section-head,.panel-heading,.home-compact-heading,.parents-head) h2 {
+  line-height: 1.4;
+  font-size: var(--ui-section);
+  font-weight: var(--ui-weight-section);
+}
+.app-shell.shell-wave1 :is(.directory-group, .panel) thead th {
+  font-weight: var(--ui-weight-label);
+  background-color: var(--ui-surface-muted);
+  color: var(--ui-text);
+  border-color: var(--ui-border);
+}
+.app-shell.shell-wave1 .workspace :is(.calendar-toolbar,.filter-panel,.section-head,.tab-list) { row-gap: var(--ui-row-gap); }
+.app-shell.shell-wave1 .workspace table :is(th,td) { line-height: 1.45; }
+.app-shell.shell-wave1 :is(.calendar-cell.selected,.student-calendar-day.is-selected) {
+  box-shadow: inset 0 0 0 2px var(--ui-accent);
+}
+@media (pointer:coarse), (max-width: 768px) {
+  :is(.app-shell,.auth-shell,.ticklearn-portal,.tikquiz-shell,[role=dialog]) :is(input,textarea,select):not([type=checkbox],[type=radio],[type=range]) {
+    font-size: max(16px,1rem);
+  }
+  .app-shell.shell-wave1 .navigation-hub-item { min-height: var(--ui-touch); }
+  .app-shell.shell-wave1 :is(.workspace,.parent-shell-main) :focus-visible {
+    scroll-margin-block: 96px calc(96px + env(safe-area-inset-bottom,0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ui-fast: 0s; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight !important; }
+  [aria-current=page], [aria-selected=true], .quiz-answer-cell.is-selected { outline: 2px solid SelectedItem; outline-offset: -2px; }
+}

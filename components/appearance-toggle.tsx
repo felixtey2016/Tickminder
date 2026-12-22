@@ -9,38 +9,49 @@ const storageKey='tickminder.appearance';
 const supportedTheme=(value:unknown)=>value==='dark'||value==='light'?value:null;
 
 function sharedTheme() {
-  return supportedTheme(document.cookie.match(/(?:^|;\s*)ticklearn_theme=(light|dark)(?:;|$)/)?.[1]);
+  try {
+    return supportedTheme(document.cookie.match(/(?:^|;\s*)ticklearn_theme=(light|dark)(?:;|$)/)?.[1]);
+  } catch {return null;}
 }
 
 function rememberSharedTheme(theme:'light'|'dark') {
   const host=window.location.hostname;
-  if(host==='tickminder.com'||host.endsWith('.tickminder.com')) {
-    document.cookie=cookieName+'='+theme+'; Max-Age=31536000; Domain=tickminder.com; Path=/; Secure; SameSite=Lax';
-  }
+  // Never use a provider-wide cookie. Only appearance is shared across these apps.
+  const scope=['tickminder.com','tickminder-qa-ngedu.workers.dev'].find(domain=>
+    host===domain||host.endsWith('.'+domain));
+  if(!scope)return;
+  try {
+    document.cookie=cookieName+'='+theme+'; Max-Age=31536000; Domain='+scope+'; Path=/; Secure; SameSite=Lax';
+  } catch { /* Local appearance still works when cookies are disabled. */ }
 }
 
 function SynchronizeAppearance() {
-  const {setTheme}=useTheme();
+  const {theme,setTheme}=useTheme();
   useEffect(()=>{
     const sync=()=>{
       const preferred=sharedTheme();
-      if(preferred){setTheme(preferred);return;}
-      try{
-        const saved=supportedTheme(localStorage.getItem(storageKey));
-        if(saved)rememberSharedTheme(saved);
-      }catch{}
+      if(preferred){
+        if(preferred!==theme)setTheme(preferred);
+        return;
+      }
+      const current=supportedTheme(theme);
+      if(current)rememberSharedTheme(current);
     };
     sync();
+    const changes='cookieStore' in window ? window.cookieStore as EventTarget : null;
+    changes?.addEventListener('change',sync);
+    window.addEventListener('focus',sync);
     window.addEventListener('pageshow',sync);
     document.addEventListener('visibilitychange',sync);
     return ()=>{
+      changes?.removeEventListener('change',sync);
+      window.removeEventListener('focus',sync);
       window.removeEventListener('pageshow',sync);
       document.removeEventListener('visibilitychange',sync);
     };
-  },[setTheme]);
+  },[setTheme,theme]);
   return null;
 }
-
 
 export function AppearanceProvider({children}:{children:React.ReactNode}) {
   return <ThemeProvider attribute="class" storageKey={storageKey} defaultTheme="light" enableSystem={false} disableTransitionOnChange><SynchronizeAppearance/>{children}</ThemeProvider>;
@@ -60,4 +71,12 @@ export function AppearanceToggle({language='zh',showLabel=false,compact=false}:{
     {dark?<Sun size={19} aria-hidden="true"/>:<Moon size={19} aria-hidden="true"/>}
     {showLabel&&<span>{label}</span>}
   </button>;
+}
+
+/** Portalled controls inherit from the document, outside a localized main. */
+export function DocumentLanguage({language}:{language:'zh'|'ms'|'en'}) {
+  useEffect(() => {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : language;
+  }, [language]);
+  return null;
 }

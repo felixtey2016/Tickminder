@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
-const {outputFiles}=await build({entryPoints:[new URL('../lib/quiz-upload.ts',import.meta.url).pathname],bundle:true,platform:'node',format:'esm',write:false});
+const {outputFiles}=await build({entryPoints:[fileURLToPath(new URL('../lib/quiz-upload.ts',import.meta.url))],bundle:true,platform:'node',format:'esm',write:false});
 const code=outputFiles[0].text;
 const {uploadQuizImages}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const entries=Array.from({length:40},(_,index)=>({path:`images/q${index}.png`,bytes:Uint8Array.of(137,index)}));

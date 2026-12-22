@@ -18,10 +18,10 @@
 .tickcard-exit {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--ui-touch);
   gap: 8px;
   padding-inline: 9px 14px;
-  border-radius: 8px;
+  border-radius: var(--ui-control-radius);
   color: var(--ui-text, #29213b);
   font-weight: 650;
 }
@@ -34,11 +34,12 @@
   gap: .35rem;
   margin-inline-start: auto;
   padding-inline-start: .4rem;
-  font-size: .82rem;
+  font-size: var(--ui-caption);
   color: var(--ui-text, #29213b);
 }
 .tickcard-save-indicator button {
-  padding: .35rem;
+  min-block-size: var(--ui-touch);
+  padding: 4px 8px;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;

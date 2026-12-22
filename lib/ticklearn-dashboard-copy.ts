@@ -2,8 +2,7 @@ import type {TickLearnLanguage} from './ticklearn-routes';
 
 export const dashboardCopy = {
   zh: {
-    welcome: '欢迎回来，开始今天的 SPM 自主学习！',
-    subtitle: '看一节视频、刷一份题、玩一局游戏，每天进步一点点。',
+    welcome: '我的学习', firstHeading: '开始第一份练习',
     plan: '当前方案', free: '免费方案', pro: '高级方案', unlimited: '无限次作答', freeUnlimited: '可不限次数使用免费题目、视频和游戏', tuition: '了解一对一补习',
     quizzes: (count: number) => `可访问 ${count} 份测验`,
     quota: (remaining: number,total: number) => `今日剩余刷题：${remaining} / ${total} 次`,
@@ -18,11 +17,10 @@ export const dashboardCopy = {
     card: ['TickCard (Beta)','在 Kronik Merdeka 收集历史卡牌，完成指定测验可领取抽卡券。','打开 TickCard'],
     recent: '最近练习', history: '查看全部记录', score: (score: number) => `得分：${score}%`,
     pending: '等待评分', inProgress: '练习进行中', retry: '再做一次', review: '查看解析', resume: '继续练习',
-    empty: '还没有学习记录，选一个科目开始你的第一份测验吧！', first: '去做第一份 Quiz',
+    empty: '选择科目和章节，提交后就能查看解析。', first: '选择测验',
   },
   en: {
-    welcome: 'Welcome back! Ready for today’s SPM study?',
-    subtitle: 'Watch a lesson, finish a quiz, or play a game—small steps every day.',
+    welcome: 'My learning', firstHeading: 'Start practising',
     plan: 'Current Plan', free: 'Free Plan', pro: 'Pro Plan', unlimited: 'Unlimited attempts', freeUnlimited: 'Unlimited use of quizzes, videos and games available on the free plan', tuition: 'Explore 1-to-1 tuition',
     quizzes: (count: number) => `Access to ${count} quizzes`,
     quota: (remaining: number,total: number) => `Attempts left today: ${remaining} / ${total}`,
@@ -38,11 +36,10 @@ export const dashboardCopy = {
     card: ['TickCard (Beta)','Collect Kronik Merdeka cards and earn draw tickets by completing selected quizzes.','Open TickCard'],
     recent: 'Recent Practice', history: 'View All History', score: (score: number) => `Score: ${score}%`,
     pending: 'Awaiting grading', inProgress: 'Practice in progress', retry: 'Retry', review: 'Review', resume: 'Resume Practice',
-    empty: 'No practice records yet. Pick a subject and start your first quiz!', first: 'Start First Quiz',
+    empty: 'Choose a subject and chapter. Review solutions after submitting.', first: 'Choose a quiz',
   },
   ms: {
-    welcome: 'Selamat kembali! Jom mula ulang kaji SPM hari ini!',
-    subtitle: 'Tonton satu video, jawab satu kuiz, atau main satu permainan—sedikit demi sedikit lama-lama jadi bukit.',
+    welcome: 'Pembelajaran saya', firstHeading: 'Mulakan latihan',
     plan: 'Pelan Semasa', free: 'Pelan Percuma', pro: 'Pelan Pro', unlimited: 'Cubaan tanpa had', freeUnlimited: 'Akses tanpa had kepada kuiz, video dan permainan dalam pelan percuma', tuition: 'Terokai tuisyen 1-ke-1',
     quizzes: (count: number) => `Akses kepada ${count} kuiz`,
     quota: (remaining: number,total: number) => `Baki cubaan hari ini: ${remaining} / ${total}`,
@@ -58,6 +55,6 @@ export const dashboardCopy = {
     card: ['TickCard (Beta)','Kumpul kad Kronik Merdeka dan dapatkan tiket cabutan dengan menyiapkan kuiz terpilih.','Buka TickCard'],
     recent: 'Latihan Terkini', history: 'Lihat Semua Rekod', score: (score: number) => `Markah: ${score}%`,
     pending: 'Menunggu pemarkahan', inProgress: 'Latihan sedang berjalan', retry: 'Cuba Lagi', review: 'Semak Jawapan', resume: 'Sambung Latihan',
-    empty: 'Belum ada rekod latihan. Pilih satu subjek dan mulakan kuiz pertama anda!', first: 'Mula Kuiz Pertama',
+    empty: 'Pilih subjek dan bab. Semak penyelesaian selepas menghantar jawapan.', first: 'Pilih kuiz',
   },
 } satisfies Record<TickLearnLanguage,object>;

@@ -41,7 +41,10 @@
 .shell-wave1 .course-wave2 .student-calendar-day { min-height:88px; padding:6px; border-color:var(--ui-border); color:var(--ui-text); background:var(--ui-surface); }
 .shell-wave1 .course-wave2 .student-calendar-day.is-outside { color:var(--ui-muted); background:var(--ui-surface-muted); }
 .shell-wave1 .course-wave2 .student-calendar-day:hover { background:var(--ui-accent-soft); }
-.shell-wave1 .course-wave2 .student-calendar-day.is-selected { background:var(--ui-accent-soft); box-shadow:inset 0 0 0 2px var(--ui-accent); }
+.shell-wave1 .course-wave2 .student-day-lesson .calendar-reschedule {min-height:44px;height:auto;padding:9px 16px;white-space:normal}
+.shell-wave1 .course-wave2 .student-calendar-day.is-selected:not(.is-today) .student-calendar-day-number {color:var(--ui-text)}
+.shell-wave1 .course-wave2 .student-calendar-day.is-selected :is(small,.student-calendar-more) {color:var(--ui-accent)}
+.shell-wave1 .course-wave2 .student-calendar-day.is-selected { color:var(--ui-text); background:var(--ui-accent-soft); box-shadow:inset 0 0 0 2px var(--ui-accent); }
 .shell-wave1 .course-wave2 .student-calendar-day.is-today .student-calendar-day-number { color:var(--ui-primary-text); background:var(--ui-primary); }
 .shell-wave1 .course-wave2 .student-calendar-event.event-scheduled { background:var(--ui-accent-soft); color:var(--ui-accent); }
 .shell-wave1 .course-wave2 .student-calendar-event.event-completed { background:var(--ui-success-bg); color:var(--ui-success-text); }

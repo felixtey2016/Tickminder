@@ -13,6 +13,11 @@ export type RecoverySnapshot = {
 
 // Preserve assignment presence (even malformed/duplicate), never an external URL.
 export function recoveryReturnPath(pathname: string, search: string, language: Language) {
+  // Keep recovery on the self-study host. Never replay OAuth or arbitrary redirect parameters.
+  if (pathname === "/ticklearn/login" || pathname === "/ticklearn/login/") {
+    const locale = new URLSearchParams(search).get("lang");
+    return "/ticklearn/login?lang=" + (locale === "ms" ? "ms" : language);
+  }
   return safeWorkspaceReturnPath(pathname, search, language);
 }
 

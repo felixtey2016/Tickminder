@@ -45,7 +45,7 @@ const upgraded=await exported();check('v26 migration retains frozen document and
 corrupt(upgraded,'legacy bridge cannot point beyond saved rate revision',s=>s.tables.payroll_legacy_rate_links.rows[0].max_revision=2);
 corrupt(upgraded,'v27 cannot silently omit a classroom payroll table',s=>delete s.tables.payroll_deleted_drafts);
 corrupt(upgraded,'v27 cannot silently omit rate mode column',s=>{s.tables.payroll_rate_versions.columns=s.tables.payroll_rate_versions.columns.filter(c=>c!=='mode');for(const row of s.tables.payroll_rate_versions.rows)delete row.mode;});
-const legacyDb=active;active=database();seedSchool();seedTeacher('Mixed Teacher');
+const legacyDb=active;active=database(50);seedSchool();seedTeacher('Mixed Teacher');
 classroom('hour-class','Mixed Teacher');classroom('lesson-class','Mixed Teacher');classroom('month-class','Mixed Teacher','2032-06-10T00:00:00.000Z');
 session('hour-session','hour-class','Mixed Teacher','2032-06-02T02:00:00.000Z','2032-06-02T03:30:00.000Z');
 session('lesson-session-a','lesson-class','Mixed Teacher','2032-06-03T02:00:00.000Z','2032-06-03T03:30:00.000Z');

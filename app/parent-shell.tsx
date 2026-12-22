@@ -5,13 +5,15 @@ import {BarChart3,Bell,BookOpen,CalendarDays,House,LibraryBig,ListChecks,LogOut,
 import {Button} from '@/components/ui/button';
 import {FloatingBackButton} from '@/components/floating-back-button';
 import {TickMinderLearningLinks} from '@/components/tickminder-learning-links';
+import {WorkspaceAccount, WorkspaceFallback, WorkspaceShortcuts, WorkspaceSkip, WorkspaceTrail} from '@/components/workspace-navigation';
+import {workspaceShortcuts} from '@/lib/workspace-shortcuts';
 import {MobileBottomNavigation} from '@/components/mobile-bottom-navigation';
 import {NavigationHub} from '@/components/navigation-hub';
 import {ShellPreferences} from '@/components/shell-preferences';
 import './shell-wave1.css';
 import {LegalLinks} from '@/components/legal-links';
 import {navigationAllowed} from '@/lib/page-history';
-import {legacyWorkspaceView,workspaceViewFromPath,workspaceUrl} from '@/lib/workspace-route';
+import {isWorkspacePath,legacyWorkspaceView,workspaceViewFromPath,workspaceUrl} from '@/lib/workspace-route';
 import {t,type Language} from '@/lib/i18n';
 import {BRAND_NAME} from '@/lib/brand';
 import {PNav} from '@/lib/parent-nav-i18n';
@@ -44,6 +46,8 @@ function ParentShellContent({account,language,changeLanguage,logout,refreshIdent
     const requested=typeof window!=="undefined"?legacyWorkspaceView(window.location.search,"parent")||workspaceViewFromPath(window.location.pathname,"parent"):null;
     return initialQuizId?"quizzes":isParentShellView(requested)?requested:"home";
   });
+  const [routeUnavailable,setRouteUnavailable]=useState(()=>view==='home'&&typeof window!=='undefined'&&
+    window.location.pathname!=='/'&&isWorkspacePath(window.location.pathname));
   const viewRef=useRef(view);viewRef.current=view;
   const urlRef=useRef(typeof window!=="undefined"?window.location.pathname+window.location.search:"/");
   const setView=(next:ParentShellView,replace=false)=>{
@@ -69,6 +73,7 @@ function ParentShellContent({account,language,changeLanguage,logout,refreshIdent
       const route=workspaceViewFromPath(window.location.pathname,"parent");
       const next=same&&isParentShellView(route)?route:"home";
       if(next!==viewRef.current&&!navigationAllowed(event)){window.history.pushState({...entry,timelyoRole:"parent",timelyoGroup:account.groupId,timelyoAccount:account.id,timelyoView:viewRef.current,timelyoRoute:1},"",urlRef.current);return;}
+      setRouteUnavailable(next==='home'&&window.location.pathname!=='/'&&isWorkspacePath(window.location.pathname));
       if(!same||!isParentShellView(route)){setViewRef.current("home",true);return;}
       urlRef.current=window.location.pathname+window.location.search;updateView(next);
     };
@@ -119,6 +124,7 @@ function ParentShellContent({account,language,changeLanguage,logout,refreshIdent
 
   function choose(next:ParentShellView){
     if(next!==view&&!navigationAllowed())return;
+    setRouteUnavailable(false);
     if(next==='quizzes'&&next!==view){window.location.assign(workspaceUrl(next,'parent',window.location.search));return;}
     setNavigation(null);setTarget(null);setPendingNotice('');setView(next);
     if(initialQuizId&&next!=='quizzes')onLinkedQuizExit?.();
@@ -156,24 +162,34 @@ function ParentShellContent({account,language,changeLanguage,logout,refreshIdent
     {id:'notifications',label:PNav('notifications'),Icon:Bell,badge:<MenuBadge includeUnread/>},
   ]}];
 
+  const zh=language==='zh';
+  const links={active:view,zh,choose:(id:string)=>{if(isParentShellView(id))choose(id);},
+    items:workspaceShortcuts('parent',learningSections.flatMap(section=>section.items))};
+  const guardedSignOut=()=>{if(navigationAllowed())logout();};
   return <div ref={shellRef} className="app-shell parent-shell shell-wave1 four-entry-shell" data-home-view={view==='home'?'true':undefined}>
+    <WorkspaceSkip zh={zh}/>
     <header ref={headerRef} className="topbar">
-      <button type="button" className="brand brand-home" data-testid="brand-home" aria-label={`${BRAND_NAME} · ${PNav('home')}`} onClick={()=>choose('home')}><span className="brand-logo small"><img src="/tickminder-logo.svg" width="40" height="40" alt={BRAND_NAME}/></span><div><strong>{BRAND_NAME}</strong><span>{account.groupName||PNav('portal')} · GMT+8</span></div></button>
+      <button type="button" className="brand brand-home" data-testid="brand-home" aria-label={`${BRAND_NAME} · ${PNav('home')}`} onClick={()=>choose('home')}><span className="brand-logo small"><img src="/tickminder-logo.svg" width="40" height="40" alt={BRAND_NAME}/></span><div><strong>{BRAND_NAME}</strong><span title={account.groupName||PNav('portal')}>{account.groupName||PNav('portal')} · GMT+8</span></div></button>
+      <WorkspaceTrail zh={zh} area={activePrimary==='finance'?PNav('fees'):PNav(activePrimary)} current={title}
+        goUp={activePrimary==='learnHub'||activePrimary==='mineHub'?()=>choose(activePrimary):undefined}/>
       <div className="top-actions">
         <ShellPreferences language={language} onLanguageChange={changeLanguage}/>
-        <Button type="button" variant="ghost" className="shell-notifications" aria-label={PNav('notifications')} onClick={()=>choose('notifications')}><Bell size={20} aria-hidden="true"/><MenuBadge includeUnread header/></Button>
+        <Button type="button" variant="ghost" className="shell-notifications" aria-label={PNav('notifications')} onClick={()=>choose('notifications')} aria-current={view==='notifications'?'page':undefined}><Bell size={20} aria-hidden="true"/><MenuBadge includeUnread header/></Button>
+        <WorkspaceAccount name={account.name} group={account.groupName} role="parent" zh={zh} links={links}
+          openAccount={()=>choose('account')} signOut={guardedSignOut}/>
       </div>
     </header>
     <div className="parent-shell-body">
-      <main className="parent-shell-main parent-compact">
-        <FloatingBackButton context={account.id+':parent:'+account.groupId} isHome={view==='home'} onHome={()=>choose('home')} title={title} subtitle={account.groupName||undefined}/>
+      <main id="workspace-content" tabIndex={-1} aria-label={title} className="parent-shell-main parent-compact">
+        {routeUnavailable&&view==='home'&&<WorkspaceFallback zh={zh} dismiss={()=>setRouteUnavailable(false)}/>}
+        <FloatingBackButton context={account.id+':parent:'+account.groupId} isHome={view==='home'} onHome={()=>choose('home')} title={title} subtitle={view!==activePrimary?PNav(activePrimary):account.groupName||undefined}/>
         <Suspense fallback={<p role="status">{t('正在加载…')}</p>}>
           {view==='learnHub'?<NavigationHub sections={learningSections} leading={<TickMinderLearningLinks language={language} quiz={false} section="study"/>} onChoose={id=>{if(isParentShellView(id))choose(id);}}/>:
-          view==='mineHub'?<NavigationHub sections={personalSections} onChoose={id=>{if(isParentShellView(id))choose(id);}}><div className="navigation-hub-actions" data-testid="hub-utility-actions"><Button type="button" variant="outline" data-testid="hub-signout" onClick={()=>{if(navigationAllowed())logout();}}><LogOut size={18} aria-hidden="true"/><span>{PNav('logout')}</span></Button></div><LegalLinks language={language} className="navigation-hub-legal"/></NavigationHub>:
-          view==='home'?<ParentHome studyLinks={<TickMinderLearningLinks language={language} quiz={false} section="study"/>} name={account.name} onOpen={openWorkspace} onNotifications={()=>choose('notifications')} onAuthorityLost={()=>void refreshIdentity()}/>:view==='account'?<AccountSettings/>:view==='notifications'?<ParentNotificationsPane onOpen={openNotice} pendingNotice={pendingNotice} onPendingHandled={()=>setPendingNotice('')} onAuthorityLost={()=>void refreshIdentity()}/>:view==='quizzes'?<QuizWorkspace key={account.id+':'+account.groupId} view="quizBank" language={language} role="parent" initialQuizId={initialQuizId} onLinkedQuizExit={onLinkedQuizExit}/>:<ParentsWorkspace key={account.id+':'+account.groupId} view={workspaceView} onViewChange={next=>{if(next===view||navigationAllowed())setView(next);}} navigation={navigation} target={target} onAuthorityLost={()=>void refreshIdentity()}/>}
+          view==='mineHub'?<NavigationHub sections={personalSections} onChoose={id=>{if(isParentShellView(id))choose(id);}}><div className="navigation-hub-actions" data-testid="hub-utility-actions"><Button type="button" variant="outline" data-testid="hub-signout" onClick={guardedSignOut}><LogOut size={18} aria-hidden="true"/><span>{PNav('logout')}</span></Button></div><LegalLinks language={language} className="navigation-hub-legal"/></NavigationHub>:
+          view==='home'?<ParentHome shortcuts={<WorkspaceShortcuts {...links} placement="home"/>} studyLinks={<TickMinderLearningLinks language={language} quiz={false} section="study"/>} name={account.name} onOpen={openWorkspace} onNotifications={()=>choose('notifications')} onAuthorityLost={()=>void refreshIdentity()}/>:view==='account'?<AccountSettings/>:view==='notifications'?<ParentNotificationsPane onOpen={openNotice} pendingNotice={pendingNotice} onPendingHandled={()=>setPendingNotice('')} onAuthorityLost={()=>void refreshIdentity()}/>:view==='quizzes'?<QuizWorkspace key={account.id+':'+account.groupId} view="quizBank" language={language} role="parent" initialQuizId={initialQuizId} onLinkedQuizExit={onLinkedQuizExit}/>:<ParentsWorkspace key={account.id+':'+account.groupId} view={workspaceView} onViewChange={next=>{if(next===view||navigationAllowed())setView(next);}} navigation={navigation} target={target} onAuthorityLost={()=>void refreshIdentity()}/>}
         </Suspense>
       </main>
     </div>
-    <MobileBottomNavigation primary items={[{value:'home',label:PNav('home'),Icon:House},{value:'learnHub',label:PNav('learnHub'),Icon:BookOpen},{value:'finance',label:PNav('fees'),Icon:WalletCards},{value:'mineHub',label:PNav('mineHub'),Icon:UserRound,badge:<MenuBadge includeUnread/>}]} active={activePrimary} onNavigate={value=>{if(isParentShellView(value))choose(value);}} ariaLabel={PNav('primaryNavigation')}/>
+    <MobileBottomNavigation primary railLinks={<WorkspaceShortcuts {...links} placement="rail"/>} items={[{value:'home',label:PNav('home'),Icon:House},{value:'learnHub',label:PNav('learnHub'),Icon:BookOpen},{value:'finance',label:PNav('fees'),Icon:WalletCards},{value:'mineHub',label:PNav('mineHub'),Icon:UserRound,badge:<MenuBadge includeUnread/>}]} active={activePrimary} onNavigate={value=>{if(isParentShellView(value))choose(value);}} ariaLabel={PNav('primaryNavigation')}/>
   </div>;
 }

@@ -1,0 +1,72 @@
+/* Shared scales. Palette and contrast pairs are defined in appearance.css.
+   Breakpoints use literal media features, not unresolved CSS custom properties.
+   480 compact phone, 768 touch, 900 workspace navigation, 1200 wide. */
+:root {
+  --ui-font: Inter, system-ui, -apple-system, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-icon-sm: 1rem;
+  --ui-icon: 1.25rem;
+  --ui-icon-lg: 1.5rem;
+  /* Density belongs to the task, independent of button hierarchy. */
+  --ui-dense: 32px;
+  --ui-control: 40px;
+  --ui-field: 48px;
+  --ui-action-gap: var(--ui-space-2);
+  --ui-status-radius: 6px;
+  --ui-sheet-radius: 18px;
+  --ui-control-leading: 1.4;
+  --ui-focus-width: 2px;
+  --ui-focus-space: 2px;
+  --ui-layer-toast: 200;
+  --ui-layer-select: 1601;
+  --ui-enter: 180ms;
+  --ui-action-shadow: 0 -4px 16px rgb(20 28 50 / 5%);
+  --ui-scrim: rgb(18 24 41 / 38%);
+  --ui-compact: 36px;
+  --ui-measure: 70ch;
+  --ui-hub-width: 880px;
+  --ui-workspace-width: 1120px;
+  --ui-weight-label: 600;
+  --ui-weight-section: 650;
+  --ui-weight-title: 700;
+  --ui-layer-overlay: 50;
+  --ui-layer-nav: 55;
+  --ui-layer-drawer: 92;
+  --ui-label: .9375rem;
+  --ui-section: 1.125rem;
+  --ui-caption: .875rem;
+  --ui-body: 1rem;
+  --ui-question: 1.125rem;
+  --ui-heading: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+  --ui-reading-leading: 1.5625;
+  --ui-gutter: clamp(16px, 3vw, 32px);
+  --ui-section-gap: clamp(20px, 3vw, 32px);
+  --ui-row-gap: var(--ui-space-3);
+  --ui-control-radius: 8px;
+  --ui-panel-radius: 12px;
+  --ui-touch: 44px;
+  --ui-fast: 140ms;
+  --ui-ease: cubic-bezier(.2, 0, 0, 1);
+  --ui-elevation: 0 4px 16px rgb(20 28 50 / 6%);
+  --ui-control-line: #858c9d;
+  --ui-focus: #5236b5;
+  --ui-hover: #432a99;
+  --ui-pressed: #332075;
+  --ui-focus-gap: #fff;
+}
+:root.dark {
+  --ui-action-shadow: 0 -4px 16px rgb(0 0 0 / 18%);
+  --ui-scrim: rgb(3 6 14 / 62%);
+  --ui-elevation: 0 4px 18px rgb(0 0 0 / 19%);
+  --ui-control-line: #828d9f;
+  --ui-focus: #cfbfff;
+  --ui-focus-gap: #171b24;
+  --ui-hover: #ddcfff;
+  --ui-pressed: #b09be8;
+}

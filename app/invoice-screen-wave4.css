@@ -1,9 +1,9 @@
 /* R12 / R15: application screens only; never applied to invoice print documents. */
-.invoice-workspace.invoice-browse-screen{gap:16px;color:var(--ui-text)}
+.invoice-workspace.invoice-browse-screen{gap:var(--ui-space-4);color:var(--ui-text)}
 .invoice-browse-screen .invoice-list-panel.panel{padding:0;background:transparent;border:0;box-shadow:none;gap:0}
-.invoice-browse-screen .invoice-list-panel>.invoice-heading{padding:4px 0 16px;margin:0;min-height:44px}
+.invoice-browse-screen .invoice-list-panel>.invoice-heading{padding:4px 0 16px;margin:0;min-height:var(--ui-touch)}
 .invoice-browse-screen .invoice-list-count{color:var(--ui-muted);font-size:.875rem}
-.invoice-browse-screen .invoice-list{padding:0 18px;background:var(--ui-surface);border-radius:8px}
+.invoice-browse-screen .invoice-list{padding:0 18px;background:var(--ui-surface);border-radius:var(--ui-control-radius)}
 .invoice-browse-screen .invoice-list:empty{display:none}
 .invoice-browse-screen .invoice-list-card{padding:18px 0;border-color:var(--ui-border)}
 .invoice-browse-screen .invoice-list-card:first-child{padding-top:18px}
@@ -32,7 +32,7 @@
 .invoice-browse-screen .invoice-finance-status-void{background:var(--ui-surface-muted);color:var(--ui-muted)}
 .invoice-browse-screen .invoice-finance-status-unpaid,.invoice-browse-screen .invoice-finance-status-partially_paid{background:var(--ui-warning-bg);color:var(--ui-warning-text)}
 .invoice-browse-screen :is(.invoice-finance-balances>div,.invoice-finance-record,.invoice-finance-section){border-color:var(--ui-border);background:transparent}
-.invoice-browse-screen .invoice-finance-balances{gap:0;border:1px solid var(--ui-border);border-radius:8px;overflow:hidden}
+.invoice-browse-screen .invoice-finance-balances{gap:0;border:1px solid var(--ui-border);border-radius:var(--ui-control-radius);overflow:hidden}
 .invoice-browse-screen .invoice-finance-balances>div{border:0;border-radius:0;border-inline-end:1px solid var(--ui-border)}
 .invoice-browse-screen .invoice-finance-balances>div:last-child{border-inline-end:0}
 .invoice-browse-screen .invoice-finance-balances dt{color:var(--ui-muted)}

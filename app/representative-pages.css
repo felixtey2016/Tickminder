@@ -1,0 +1,178 @@
+/* Direction A. These rules belong to the six task surfaces, not every panel. */
+.app-shell .home-study-launcher {
+  min-width:0;
+  display:grid;
+  gap:var(--ui-row-gap);
+  border-top:1px solid var(--ui-border);
+  padding-block-start:var(--ui-space-4);
+}
+.app-shell .home-study-launcher:empty,
+.app-shell .home-study-launcher:not(:has(a,button)) {display:none}
+.app-shell .home-study-launcher h2 {
+  margin:0;
+  color:var(--ui-muted);
+  font-size:var(--ui-label);
+  font-weight:var(--ui-weight-section);
+}
+.app-shell .home-study-launcher .tickminder-study-section {margin:0}
+.app-shell .home-compact .home-priorities .home-compact-task-list {
+  border:1px solid var(--ui-border);
+  background:var(--ui-surface);
+  border-radius:var(--ui-panel-radius);
+  gap:0;
+  grid-template-columns:minmax(0,1fr);
+}
+.home-compact .home-priorities .home-compact-task {
+  border:0;
+  border-radius:0;
+  min-height:64px;
+  background:transparent;
+}
+.home-compact .home-priorities .home-compact-task:first-child {border-start-start-radius:inherit;border-start-end-radius:inherit}
+.home-compact .home-priorities .home-compact-task:last-child {border-end-start-radius:inherit;border-end-end-radius:inherit}
+.home-compact .home-priorities .home-compact-task+.home-compact-task {border-block-start:1px solid var(--ui-border)}
+.home-compact .home-priorities .home-compact-task:is(:hover,:focus-visible) {background:var(--ui-accent-soft)}
+.home-compact .home-priorities .home-compact-task-action {border:0;margin:0;padding:0;text-align:end}
+.app-shell .home-compact .home-priorities .home-compact-heading {padding:var(--ui-space-3) var(--ui-space-4)}
+.app-shell .home-compact .home-priorities .home-compact-empty {padding:var(--ui-space-4);font-size:var(--ui-label);margin:0}
+.home-compact.home-compact-student .home-compact-intro-student {background:transparent;border:none;padding:0}
+.app-shell .home-compact .home-compact-intro time {font-size:var(--ui-label);font-weight:500}
+@media (min-width:1024px) {
+  .app-shell .home-compact .home-priorities:has(.task-inbox) {grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:var(--ui-space-5)}
+  .app-shell .home-compact .home-priorities .task-inbox:only-child {grid-column:1/-1}
+  .app-shell .home-compact .home-priorities .home-day:empty+.task-inbox {grid-column:1/-1}
+}
+@media(max-width:650px) {
+  .app-shell .home-compact .home-priorities,.app-shell .home-compact .home-day {gap:var(--ui-space-3)}
+  .app-shell .home-compact .home-priorities .home-compact-heading {padding-block:var(--ui-space-2)}
+  .app-shell .home-compact .home-compact-intro:not(.home-compact-intro-student) {flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 12px}
+  .app-shell .home-compact .home-priorities .home-compact-task {min-height:60px}
+}
+
+/* Month grid occupies one tab stop. Selection and today's date stay distinct. */
+.app-shell .student-calendar .calendar-role-filters {
+  display:grid;
+  grid-template-columns:minmax(100px,180px) minmax(0,1fr) auto;
+  align-items:end;
+  gap:var(--ui-space-2);
+  padding:0 0 var(--ui-space-3);
+  margin:0;
+  border:0;
+}
+.app-shell .student-calendar .calendar-role-filters>label {width:auto;min-width:0}
+.app-shell .student-calendar .calendar-role-filters>button {grid-column:auto;min-height:var(--ui-touch)}
+.app-shell .student-calendar .calendar-role-filters svg {width:17px;height:17px;flex:none}
+.app-shell .student-calendar .student-calendar-day:focus-visible {outline-offset:-4px;z-index:1}
+.app-shell .student-calendar .student-calendar-toolbar>div:first-child {display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline}
+.app-shell .student-calendar .student-calendar-month .student-calendar-legend {row-gap:4px}
+.app-shell .student-calendar .student-day-panel {scroll-margin-block:90px}
+@media(max-width:680px) {
+  .app-shell.shell-wave1 .student-calendar.course-wave2 .calendar-role-filters {grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr) var(--ui-touch);gap:6px;padding:0}
+  .app-shell.shell-wave1 .student-calendar.course-wave2 .calendar-role-filters>button {grid-column:auto;width:var(--ui-touch);padding:0;justify-self:end}
+  .calendar-role-filters .calendar-reset-text {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+  .app-shell.shell-wave1 .student-calendar.course-wave2 .student-calendar-toolbar {padding:6px 8px}
+  .app-shell.shell-wave1 .student-calendar.course-wave2 .student-calendar-toolbar>div:first-child {display:block}
+  .app-shell .student-calendar .student-calendar-month .student-calendar-legend {padding:8px;column-gap:10px}
+  .app-shell .student-calendar.course-wave2 .student-calendar-layout {gap:var(--ui-space-2)}
+  .app-shell .student-calendar .student-calendar-days .student-calendar-day {min-height:var(--ui-touch);padding-block:3px}
+}
+@media(min-width:1000px) and (max-height:840px) {
+  .app-shell .student-calendar .student-calendar-days .student-calendar-day {min-height:62px;padding:4px}
+}
+
+/* Study actions are one link each, including the illustration and copy. */
+.ticklearn-dashboard .ticklearn-feature-grid {overflow:clip}
+.ticklearn-dashboard .ticklearn-feature {
+  min-width:0;
+  color:var(--ui-text);
+  text-decoration:none;
+  cursor:pointer;
+  gap:var(--ui-space-2) var(--ui-space-3);
+}
+.ticklearn-dashboard a.ticklearn-feature:is(:hover,:focus-visible) {background:var(--ui-highlight-surface);text-decoration:none}
+.ticklearn-dashboard a.ticklearn-feature:focus-visible {outline-offset:-3px}
+.ticklearn-dashboard .ticklearn-feature .ticklearn-dashboard-link {text-align:start;white-space:normal}
+.ticklearn-dashboard .ticklearn-recent-heading h2 {font-size:var(--ui-section);color:var(--ui-text);font-weight:var(--ui-weight-section)}
+.ticklearn-dashboard .ticklearn-recent-heading {margin-block-end:var(--ui-space-2)}
+.ticklearn-dashboard .ticklearn-dashboard-welcome .ticklearn-recent:only-child {grid-column:1/-1}
+.ticklearn-dashboard .ticklearn-dashboard-hero a {font-size:var(--ui-caption)}
+.ticklearn-dashboard .ticklearn-recent .ticklearn-dashboard-button {min-height:var(--ui-field)}
+@media(max-width:599px) {
+  .ticklearn-dashboard .ticklearn-dashboard-welcome {gap:var(--ui-space-3)}
+  .ticklearn-dashboard .ticklearn-feature {padding:var(--ui-space-3) var(--ui-space-4);row-gap:4px}
+  .ticklearn-dashboard .ticklearn-feature img {height:32px}
+  .ticklearn-dashboard .ticklearn-feature h3 {font-size:var(--ui-body)}
+  .ticklearn-dashboard .ticklearn-feature p {font-size:var(--ui-caption)}
+  .ticklearn-dashboard .ticklearn-plan {column-gap:8px;row-gap:2px}
+  .ticklearn-dashboard .ticklearn-plan p {margin:0}
+  .ticklearn-dashboard .ticklearn-plan a {margin-block:0}
+  .ticklearn-dashboard .ticklearn-recent-heading {gap:2px 8px}
+  .ticklearn-dashboard .ticklearn-recent-heading h2 {font-size:var(--ui-body)}
+  .ticklearn-dashboard .ticklearn-recent-heading a {font-size:var(--ui-caption)}
+}
+
+/* Quiz filters, secondary actions and entitlements. */
+.tikquiz-content .ticklearn-free-note.quiz-plan-note {color:var(--ui-muted);font-size:var(--ui-caption);margin:0 0 var(--ui-space-2);padding:0}
+.quiz-plan-note>summary {min-height:var(--ui-touch);padding-block:10px;cursor:pointer;line-height:1.5}
+.quiz-plan-note>summary span {display:inline-block;margin-inline-start:var(--ui-space-3);color:var(--ui-accent);font-weight:var(--ui-weight-label)}
+.quiz-plan-note p {margin:0 0 10px;max-width:var(--ui-measure);line-height:var(--ui-reading-leading)}
+.quiz-workspace .quiz-filter-inline .quiz-workspace-head {order:initial;flex:none;align-self:center}
+.quiz-workspace .quiz-filter-inline .quiz-toolbar-menu {inset-inline:auto 0}
+.quiz-library-wave3 .quiz-filter-inline .quiz-catalog-search {min-width:0}
+.quiz-library-wave3 .quiz-filter-inline .quiz-search-input input {min-width:0;width:100%;min-height:var(--ui-touch)}
+.quiz-library-wave3 .quiz-filter-inline .quiz-filter-toggle {min-height:var(--ui-touch)}
+.quiz-library-wave3 .quiz-list .quiz-library-item {border-radius:var(--ui-panel-radius)}
+@media(max-width:540px) {
+  .quiz-workspace .quiz-filter-inline {gap:6px}
+  .quiz-workspace .quiz-filter-inline .quiz-filter-toggle {padding-inline:10px;gap:4px}
+  .quiz-workspace .quiz-filter-inline .quiz-search-input>svg {display:none}
+  .quiz-workspace .quiz-filter-inline .quiz-search-input input {padding-inline:10px}
+  .quiz-workspace .quiz-filter-inline .quiz-toolbar-more>summary {width:var(--ui-touch)}
+  .quiz-workspace .quiz-filter-inline .quiz-toolbar-menu {max-width:min(260px,calc(100vw - 48px))}
+}
+
+/* Role filter uses only the authorised directory already loaded. */
+.app-shell .account-directory.people-compact .directory-filters {display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:var(--ui-space-3);align-items:end}
+.app-shell .account-directory.people-compact .directory-filters:not(:has(label:nth-child(3))) {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.app-shell .account-directory.people-compact .directory-filters>label {min-width:0;width:100%}
+.app-shell .account-directory .directory-toolbar.people-list-toolbar {gap:var(--ui-space-2);flex-wrap:wrap}
+.app-shell .account-directory .directory-toolbar [role=status] {font-variant-numeric:tabular-nums;color:var(--ui-muted)}
+.app-shell .account-directory .account-role-group>summary {min-height:52px;align-items:center}
+.app-shell .account-directory .account-role-group[open]>summary {background:var(--ui-highlight-surface);border-radius:var(--ui-control-radius);color:var(--ui-text)}
+@media(max-width:800px) {
+  .app-shell.shell-wave1 .account-directory.people-compact .directory-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-space-2)}
+  .app-shell .account-directory.people-compact .directory-filters>label:first-child,
+  .app-shell .account-directory.people-compact .directory-filters>label:last-child:nth-child(2) {grid-column:1/-1}
+}
+@media(max-width:355px) {
+  .app-shell.shell-wave1 .account-directory.people-compact .directory-filters {grid-template-columns:minmax(0,1fr)}
+}
+
+/* Course and time fields remain one form and share one confirmation area. */
+.app-shell .schedule-single-view .schedule-edit-form .schedule-step {
+  display:grid;min-inline-size:0;margin:0;border:0;padding:0;gap:var(--ui-space-3);align-content:start;
+}
+.app-shell .schedule-step>legend {display:block;padding:0;margin:0 0 var(--ui-space-3);font-size:var(--ui-body);font-weight:var(--ui-weight-section);color:var(--ui-text)}
+.app-shell .schedule-edit-form .schedule-step .schedule-time-fields {padding:0;border:0}
+.app-shell .schedule-step>.muted {margin:0;line-height:var(--ui-reading-leading)}
+.app-shell .schedule-edit-form .form-action-bar .form-action-summary {line-height:1.5;overflow-wrap:anywhere}
+.app-shell .schedule-edit-form .schedule-step+.schedule-step {border-top:1px solid var(--ui-border);padding-top:var(--ui-space-3)}
+.app-shell .schedule-single-view .class-session-mode button {min-height:var(--ui-touch);white-space:normal;min-width:0}
+@media(min-width:1100px) {
+  .app-shell.shell-wave1 .schedule-single-view.course-wave2 .schedule-edit-form {
+    width:100%;max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-space-5);align-items:start;
+  }
+  .app-shell .schedule-edit-form .schedule-step+.schedule-step {border:0;padding:0}
+  .app-shell .schedule-edit-form :is(.schedule-extra-options,.form-action-bar) {grid-column:1/-1}
+  .app-shell .schedule-edit-form .form-action-bar {display:flex;justify-content:space-between;align-items:center;gap:var(--ui-space-4);border-top:1px solid var(--ui-border);padding-top:var(--ui-space-4)}
+  .app-shell .schedule-edit-form .form-action-summary {margin:0}
+  .app-shell .schedule-edit-form .form-action-buttons {flex:none;min-width:160px}
+}
+@media(max-width:760px) {
+  .app-shell .schedule-edit-form :is(input,select,summary,button) {scroll-margin-block:100px calc(200px + env(safe-area-inset-bottom,0px))}
+  .app-shell .schedule-edit-form .schedule-extra-options {padding-inline:0}
+  .app-shell .schedule-edit-form .form-action-bar:has(button:disabled) {position:static}
+}
+@media(max-height:620px) {
+  .app-shell .schedule-edit-form .form-action-bar {position:static}
+}

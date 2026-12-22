@@ -140,7 +140,7 @@
   animation: quiz-correct-mascot-pop 450ms ease-out both;
 }
 
-.quiz-correct-mascot[src$="/incorrect.webp"] {border-radius:7px;}
+.quiz-correct-mascot[src$="/incorrect.webp"] {border-radius:var(--ui-control-radius);}
 
 .quiz-correct-answer-heading {display:flex;align-items:center;gap:6px;}
 .quiz-result-content {flex: 1; min-width: 0;}
@@ -148,7 +148,7 @@
   display: grid;
   grid-template-columns: minmax(0, 130px) minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
+  gap: var(--ui-space-4);
 }
 .quiz-result-overview.without-ring { display: block; }
 .quiz-correct-ring {
@@ -175,13 +175,13 @@
 .quiz-result-stats {min-width:0;}
 
 .quiz-review-original {min-width:0;padding:12px;}
-.quiz-review-original h4, .quiz-review-steps h4 {margin:0 0 6px;font-size:14px;font-weight:700;}
+.quiz-review-original h4, .quiz-review-steps h4 {margin:0 0 6px;font-size:var(--ui-caption);font-weight:700;}
 .quiz-review-original .quiz-math-text {overflow-wrap:anywhere;}
 .quiz-review-options {display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none;}
 .quiz-question-results .quiz-review-option {padding:8px 10px;}
 .quiz-review-option-text {display:flex;align-items:baseline;gap:7px;}
 .quiz-review-option-text > span {min-width:0;}
-.quiz-review-option :is(.quiz-review-selected-mark,.quiz-review-correct-mark) {display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:.8rem;font-weight:650;}
+.quiz-review-option :is(.quiz-review-selected-mark,.quiz-review-correct-mark) {display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:var(--ui-caption);font-weight:650;}
 .quiz-player-wave3 .quiz-review-option.is-correct {background:var(--ui-success-bg);border-color:var(--ui-success-text);color:var(--ui-success-text);}
 .quiz-player-wave3 .quiz-review-option.is-incorrect {background:var(--ui-danger-bg);border-color:var(--ui-danger-text);color:var(--ui-danger-text);}
 .quiz-review-answers {display:grid;gap:8px;margin:12px 0 0;}

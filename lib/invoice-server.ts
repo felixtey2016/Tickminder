@@ -4,7 +4,7 @@ import {adminPermissionPredicate} from './admin-permission-access';
 import {accountSessionPredicate} from './account-session';
 import {OWNER_EMAIL} from './owner';
 import {billingDate,billingMonth,malaysiaDate,type BillingLine} from './billing';
-import {billingBasisSql,billingMonthBounds,invoiceBillingPreview} from './billing-server';
+import {billingPreview,billingBasisSql,billingMonthBounds,invoiceBillingPreview} from './billing-server';
 import {invoiceSettingsSnapshot} from './invoice-settings';
 import {invoiceFinanceSummary} from './invoice-finance-server';
 import {InvoiceError,invoiceAdditions,invoiceBillTo,invoiceLessonDuration,invoicePrintLines,invoiceTotals,type InvoiceDetail,type InvoiceDocument,type InvoiceList,type InvoiceSummary,type InvoiceReview,type InvoiceStudent} from './invoice';
@@ -44,6 +44,28 @@ function notes(v:unknown){const value=str(v);if(value.length>2000)throw new Invo
 async function replay(actor:Account,key:Grant,operation:string,hash:string){const row=(await read<{actorId:string;hash:string;result:string}>(actor,key,'SELECT actor_id AS actorId,request_hash AS hash,result_json AS result FROM invoice_operations WHERE group_id=? AND operation_id=?',group(actor),operation))[0];if(!row)return null;if(row.actorId!==actor.id||row.hash!==hash)throw new InvoiceError('操作编号已用于其他请求，请刷新后重试',409);return JSON.parse(row.result) as {ok:true;invoiceId:string;revision:number;number?:string};}
 function operationGuard(gid:string,operation:string,execution:string){return{sql:'EXISTS(SELECT 1 FROM invoice_operations WHERE group_id=? AND operation_id=? AND execution_id=?)',args:[gid,operation,execution]};}
 function basisGuard(gid:string,studentId:string,month:string,source:{basis:string;adjustments:string;student:InvoiceStudent;institution:{revision:number}}){const bounds=billingMonthBounds(month);return{sql:`(${billingBasisSql})=? AND (${adjustmentSql})=? AND (${studentSql})=? AND coalesce((SELECT revision FROM invoice_brand_settings WHERE group_id=?),0)=?`,args:[gid,studentId,bounds.start,bounds.end,source.basis,gid,studentId,month,source.adjustments,gid,studentId,JSON.stringify(source.student),gid,source.institution.revision]};}
+/** A read-only pass over one page of the normal rate/attendance calculation.
+ * The creation and issuance endpoints still re-read the authoritative source. */
+export async function monthlyInvoiceCandidates(actor:Account,value:string,page:number){
+ const gid=await requireInvoicePermission(actor,'invoices.create');
+ const month=billingMonth(value),rows=new Map<string,BillingLine[]>();
+ const preview=await billingPreview(actor,month,page,20,undefined,undefined,undefined,false,'',rows);
+ const existing=await read<{studentId:string;scope:InvoiceBillingScope}>(actor,'invoices.create',
+   'SELECT student_id AS studentId,billing_scope AS scope FROM invoices WHERE group_id=? AND month=? AND student_id IN(SELECT value FROM json_each(?))',
+   gid,month,JSON.stringify(preview.items.map(row=>row.studentId)));
+ const items=preview.items.flatMap(({studentId,student,active})=>
+   (['monthly','hourly'] as const).flatMap(scope=>{
+     if(existing.some(e=>e.studentId===studentId&&(e.scope==='all'||e.scope===scope)))return [];
+     const lines=invoiceScopedLines(rows.get(studentId)||[],scope);
+     if(!lines.length)return [];
+     const blockers=review(lines).blockers;
+     if(!active)blockers.push('inactive');
+     const {totalCents}=invoiceTotals(lines,[]);
+     if(!totalCents&&!blockers.length)return [];
+     return [{studentId,student,scope,totalCents,blockers,lines:lines.length}];
+   }));
+ return {items,page:preview.page,pages:preview.pages};
+}
 export async function invoiceList(actor:Account,monthValue:string,pageValue=1,statusValue?:string,studentValue='',scopeValue?:string):Promise<InvoiceList>{
  const gid=await requireInvoicePermission(actor),month=billingMonth(monthValue),pageSize=20,billingScope=scopeValue===undefined?undefined:invoiceBillingScope(scopeValue);
  const studentId=studentValue.trim();if(studentId.length>160||/[\u0000-\u001f\u007f]/.test(studentId))throw new InvoiceError('请选择有效学生');
@@ -97,6 +119,8 @@ export async function saveInvoice(actor:Account,data:Record<string,unknown>){
   if(existing&&existing.billingScope!==billingScope)throw new InvoiceError('本月已有其他范围的账单，旧全月账单与分开账单不能重复开立',409);
   if(existing)return{ok:true,invoiceId:existing.id,revision:existing.revision};
   const source=await loadSource(actor,'invoices.create',studentId,month,billingScope),id=crypto.randomUUID(),dueDate=new Date(Date.parse(malaysiaDate(now)+'T00:00:00Z')+source.institution.dueDays*86400000).toISOString().slice(0,10),lines=invoicePrintLines(source.sourceLines),totals=invoiceTotals(source.sourceLines,[]);
+  if(data.batchTotalCents!==undefined&&(billingScope==='all'||totals.totalCents<=0||data.batchTotalCents!==totals.totalCents||source.review.blockers.length))
+    throw new InvoiceError('金额或课次状态已改变，请重新核对后再开单',409);
   const document:InvoiceDocument={id,groupId:gid,studentId,student:source.student,month,billingScope,status:'draft',revision:1,number:null,issuedAt:null,createdAt:now,updatedAt:now,dueDate,notes:source.institution.invoiceNote,currency:'MYR',institution:source.institution,sourceHash:source.sourceHash,sourceLines:source.sourceLines,lines,additions:[],...totals,lessonCount:lines.reduce((n,l)=>n+l.lessonCount,0),durationSeconds:lines.reduce((n,l)=>n+l.durationSeconds,0),extension:{schemaVersion:1,receiptIds:[],eInvoice:null,printVersion:2}};
   result={ok:true,invoiceId:id,revision:1};const basis=basisGuard(gid,studentId,month,source);
   statements=[db.prepare(`INSERT OR IGNORE INTO invoice_operations(group_id,operation_id,actor_id,action,request_hash,execution_id,result_json,created_at) SELECT ?,?,?,?,?,?,?,? WHERE ${authority.sql} AND ${basis.sql} AND NOT EXISTS(SELECT 1 FROM invoices WHERE group_id=? AND student_id=? AND month=? AND (billing_scope=? OR billing_scope='all' OR ?='all'))`).bind(gid,operation,actor.id,action,requestHash,execution,JSON.stringify(result),now,...authority.args,...basis.args,gid,studentId,month,billingScope,billingScope),db.prepare(`INSERT INTO invoices(id,group_id,student_id,month,billing_scope,status,revision,created_at,updated_at,created_by,due_date,notes,currency,source_hash,source_basis_json,adjustment_basis_json,document_json,total_cents,extension_json) SELECT ?,?,?,?,?,'draft',1,?,?,?,?,?,'MYR',?,?,?,?,?,? WHERE ${guard.sql}`).bind(id,gid,studentId,month,billingScope,now,now,actor.id,dueDate,document.notes,source.sourceHash,source.basis,source.adjustments,JSON.stringify(document),document.totalCents,JSON.stringify(document.extension),...guard.args),...itemStatements(document,guard),audit(actor,action,id,{studentId,month,revision:1},now,guard,null,invoiceAuditSnapshot(document))];
