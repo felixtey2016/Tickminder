@@ -18,6 +18,8 @@ window.__allowed=true;window.addEventListener('tickminder-navigate',event=>{if(!
 window.__setup=(role)=>{
  const initialQuizId='abcdefghijklmnop',account={id:'fictional-'+role,groupId:'fictional-group'},activeView='quizzes',view='quizzes';
  window.__linked=initialQuizId;window.__selected='quizzes';
+ window.__routeUnavailable=true;
+ const setRouteUnavailable=value=>{window.__routeUnavailable=value;};
  const setLinkedQuizId=value=>{window.__linked=value;},setSelectedView=value=>{window.__selected=value;},updateView=setSelectedView;
  const currentUrlRef={current:location.pathname+location.search},viewRef={current:view},urlRef=currentUrlRef;
  const navigationAllowed=()=>window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true}));
@@ -49,7 +51,9 @@ try{
   const page=await browser.newPage(),original='/quiz/abcdefghijklmnop?'+(query?query+'&':'')+'lang=en';await page.goto(origin+original);await page.waitForFunction(()=>Boolean(window.__setup));await page.evaluate(role=>window.__setup(role),role);
   await page.evaluate(()=>{window.__allowed=false;window.__goHome();});
   check(new URL(page.url()).pathname+new URL(page.url()).search===original,'unsaved guard retains exact Quiz URL');check(await page.evaluate(()=>window.__linked)==='abcdefghijklmnop','blocked navigation keeps linked state');
+  check(await page.evaluate(()=>window.__routeUnavailable===true),'blocked navigation preserves fallback state');
   await page.evaluate(()=>{window.__allowed=true;window.__goHome();});
+  check(await page.evaluate(()=>window.__routeUnavailable===false),'confirmed navigation clears the fallback state');
   check(new URL(page.url()).pathname==='/'&&!new URL(page.url()).searchParams.has('assignment'),'Home has its own clean destination');
   check(await page.evaluate(()=>window.__linked)===undefined,'navigation clears only live linked state');
   await page.goBack();check(new URL(page.url()).pathname+new URL(page.url()).search===original,'Back restores original Quiz entry including assignment');

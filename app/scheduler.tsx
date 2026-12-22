@@ -12,7 +12,8 @@ import {workspacePageData,workspaceDataBlocksPage,workspaceIdentityKey} from '@/
 import { useDisplayPreferences } from '@/lib/use-display-preferences';
 
 import { PasswordInput } from '@/components/password-input';
-import { LoginForm } from './login-form';
+import {tikQuizPath} from '@/lib/tikquiz-route';
+import {AuthBrandLogo as BrandLogo, LoginForm} from './login-form';
 import { navigationAllowed } from '@/lib/page-history';
 import { isWorkspacePath, workspaceViewFromPath, legacyWorkspaceView, workspaceUrl } from '@/lib/workspace-route';
 
@@ -26,7 +27,7 @@ import '@/lib/parents-i18n';
 import { groupFetch, setClientGroup } from "@/lib/group-client";
 import {readClientAuth,acceptClientAuth,submitClientAuth,SignupPhoneRequired,type GoogleLogin} from '@/lib/client-auth-read';
 import type {StudentContactInput} from '@/lib/student-contact';
-import {getPrivateReadSnapshot,installPrivateReadEvents,setPrivateReadIdentity,invalidatePrivateReads,subscribePrivateReadLifecycle} from '@/lib/private-read-lifecycle';
+import {getPrivateReadSnapshot,installPrivateReadEvents,setPrivateReadIdentity,invalidatePrivateReads} from '@/lib/private-read-lifecycle';
 import {PrivateReadInvalidatedError} from '@/lib/private-read-flight';
 import {useHomeSummary} from '@/lib/use-home-summary';
 import { FilterScope, useFilterPreference } from "@/lib/filter-preferences";
@@ -44,7 +45,7 @@ import { BarChart3, CalendarClock, ContactRound, LibraryBig, ListChecks, UserRou
 import { BRAND_NAME } from "@/lib/brand";
 import { LegalLinks } from "@/components/legal-links";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Bell, BookOpen, CalendarDays, CalendarPlus, Clock3, FileSpreadsheet, FileText, History, LayoutDashboard, List, LogOut, RefreshCw, Settings, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { AlertCircle, Bell, BookOpen, CalendarDays, CalendarPlus, Clock3, FileText, History, LayoutDashboard, List, LogOut, RefreshCw, Settings, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { FloatingBackButton } from "@/components/floating-back-button";
@@ -111,12 +112,7 @@ type GoogleWindow = Window & {
         };
     };
 };
-const dayFormatters = {
-    zh: new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Kuala_Lumpur", month: "short", day: "numeric", weekday: "short" }),
-    en: new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kuala_Lumpur", month: "short", day: "numeric", weekday: "short" }),
-};
 const localFormatter = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
-const day = (iso: string) => dayFormatters[getLanguage()].format(new Date(iso));
 const local = (iso: string) => localFormatter.format(new Date(iso)).replace(" ", "T");
 function actionSuccessText(action: string, body?: Record<string, unknown>) {
     if(action==='permanentDelete'){
@@ -127,8 +123,34 @@ function actionSuccessText(action: string, body?: Record<string, unknown>) {
     const labels: Record<string, string> = {adminResetSessionAttendance:"已还原为未登记",saveSessionAttendance:"课次考勤已保存",reviewSessionAttendance:"课次考勤已复核", createClassSession:"整班课程已安排",scheduleMakeupSession:"补课已安排",editClassSession:"整班时间已更新",cancelClassSession:"整班课次已取消",proposeClassReschedule:"整班改期申请已发送",respondClassReschedule:"整班改期结果已保存",updateClassSessionLink:"课堂链接已保存",activateAccount: "账号已启用", createTerm: "学期已保存", saveTerm: "学期已保存", permanentDelete: "记录已永久删除", restoreAccount: "账号已恢复", attendance: "出席记录已保存", proposeReschedule: "改期申请已发送", respondReschedule: "改期处理结果已保存", edit: "课程时间已更新", cancel: "课程已取消", create: "课程已安排", saveMaterial: "教学资料已保存", deleteMaterial: "教学资料已删除", publishHomework: "功课已发布", submitHomework: "功课已提交", setHomeworkScore: "分数已保存", saveStudyBlock: "学习计划已保存", deleteStudyBlock: "学习计划已删除", saveClassroom: "班级已保存", archiveClassroom: "班级状态已更新", saveAnnouncement: "公告已发布", deleteAnnouncement: "公告已删除", savePlan: "科目配对已保存", saveStudent: "学生已保存", setStudentActive: "学生名单已更新", saveTeacher: "老师已保存", bind: "身份分配已保存", deleteAccount: "账号已停用", updateOnlineLink: "课堂链接已保存", review: "复核结果已保存", createLocalAccount: "账号已创建", resetLocalPassword: "密码已重置" };
     return t(labels[action] || "操作已完成");
 }
-async function request(url: string, options?: RequestInit): Promise<any> { if(url==='/api/auth'&&(!options?.method||options.method==='GET'))return readClientAuth(options?.signal||undefined);const r = await groupFetch(url, { ...options, cache: "no-store" }),responseEpoch=getPrivateReadSnapshot().authEpoch; const v = await readApiJson<{ error?: string; [key: string]: any }>(r); if (!r.ok)
-    throw Object.assign(new Error(v.conflict ? conflictDescription(v.conflict as ConflictDetail) : t(r.status === 401 && url !== "/api/auth" ? "登录已过期，请重新登录" : v.error || "请求失败")), { status: r.status });if(url==='/api/auth'&&'account'in v&&'clientId'in v&&!acceptClientAuth(v as SchedulerAuth,responseEpoch))return readClientAuth(); return v; }
+type MutationReply = {count?: number; deletedCount?: number; warning?: string};
+type SchedulerReplies = {
+    "/api/auth": SchedulerAuth;
+    "/api/revision": {revision: number; accountId: string; adminPermissions?: Account["adminPermissions"]};
+    "/api/manage": MutationReply;
+    "/api/action": MutationReply;
+    "/api/profile": unknown;
+    "/api/password": unknown;
+    [url: `/api/groups?code=${string}`]: {group: {name: string}};
+    [url: `/api/state?scope=${string}`]: State;
+};
+function request<K extends keyof SchedulerReplies>(url: K, options?: RequestInit): Promise<SchedulerReplies[K]>;
+async function request(url: string, options?: RequestInit): Promise<unknown> {
+    if (url === "/api/auth" && (!options?.method || options.method === "GET")) {
+        return readClientAuth(options?.signal || undefined);
+    }
+    const response = await groupFetch(url, {...options, cache: "no-store"});
+    const responseEpoch = getPrivateReadSnapshot().authEpoch;
+    const result = await readApiJson<{error?: string; conflict?: ConflictDetail}>(response);
+    if (!response.ok) {
+        const message = result.conflict ? conflictDescription(result.conflict)
+            : t(response.status === 401 && url !== "/api/auth" ? "登录已过期，请重新登录" : result.error || "请求失败");
+        throw Object.assign(new Error(message), {status: response.status});
+    }
+    if (url === "/api/auth" && "account" in result && "clientId" in result &&
+        !acceptClientAuth(result as SchedulerAuth, responseEpoch)) return readClientAuth();
+    return result;
+}
 export type SchedulerAuth = {account: Account | null; clientId: string | null};
 export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{initialQuizId?:string;quizPath?:string;initialAuth?:SchedulerAuth;onAuthChange?:(auth:SchedulerAuth)=>void}={}) {
  useDisplayPreferences();
@@ -157,7 +179,8 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
         }
     }
     const [auth, setAuth] = useState<SchedulerAuth | null>(initialAuth || null);
-    const authChange=useRef(onAuthChange);authChange.current=onAuthChange;
+    const authChange=useRef(onAuthChange);
+    useLayoutEffect(()=>{authChange.current=onAuthChange;},[onAuthChange]);
     useEffect(()=>{if(auth)authChange.current?.(auth);},[auth]);
     const [invitedGroup,setInvitedGroup]=useState("");
     const [googleSignup,setGoogleSignup]=useState<GoogleLogin|null>(null);
@@ -167,7 +190,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
     const [calendarDate,setCalendarDate]=useState(()=>local(new Date().toISOString()).slice(0,10));
     const [calendarRange,setCalendarRange]=useState<CalendarRange>(()=>monthCalendarRange(local(new Date().toISOString()).slice(0,10)));
     const coreQueryRef=useRef({month:selectedMonth,...calendarRange});
-    coreQueryRef.current={month:selectedMonth,...calendarRange};
+    useLayoutEffect(()=>{coreQueryRef.current={month:selectedMonth,...calendarRange};},[selectedMonth,calendarRange]);
     const onCalendarRangeChange=useCallback((next:CalendarRange)=>setCalendarRange(previous=>previous.from===next.from&&previous.to===next.to?previous:next),[]);
     const [message, setMessage] = useState("");
     const [busy, setBusy] = useState(false);
@@ -184,30 +207,36 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
     const corePending=useRef<{key:string;promise:Promise<void>}|null>(null);
     const coreLessons=useRef<{identity:string;lessons:Lesson[]}>({identity:'',lessons:[]});
     const identityKey=auth?.account?workspaceIdentityKey(auth.account):'anonymous';
-    useLayoutEffect(()=>{setClientGroup(auth?.account?.groupId);setPrivateReadIdentity(identityKey,auth?.account?.groupId);},[identityKey]);
+    const groupId=auth?.account?.groupId;
     useEffect(installPrivateReadEvents,[]);
-    const activeIdentity=useRef(identityKey);activeIdentity.current=identityKey;
+    const activeIdentity=useRef(identityKey);
     const channelRef = useRef<BroadcastChannel | null>(null);
     const loadedScopes = useRef(new Set<StateScope>());
     const wantedScopes = useRef(new Set<StateScope>());
     const setActiveScopes = useCallback((scopes: StateScope[]) => { wantedScopes.current = new Set(scopes); }, []);
     const scopeRequests = useRef(new Map<StateScope, Promise<void>>());
     const activeAccountId = useRef(auth?.account?.id);
-    activeAccountId.current = auth?.account?.id;
+    useLayoutEffect(() => {
+        activeIdentity.current=identityKey;
+        activeAccountId.current=auth?.account?.id;
+        setClientGroup(groupId);
+        setPrivateReadIdentity(identityKey,groupId);
+    }, [identityKey,auth?.account?.id,groupId]);
     const ensureScope = useCallback(async (scope: StateScope, force = false) => {
-        const accountId = auth?.account?.id;
+        const account = auth?.account;
+        const accountId = account?.id;
         const requestIdentity=activeIdentity.current;
-        if (!accountId || auth?.account?.role==='parent') return;
+        if (!accountId || account.role==='parent') return;
         if (!force && loadedScopes.current.has(scope)) return;
         const pending = scopeRequests.current.get(scope);
         if (pending) return pending;
         const epoch = latestStateRequest.current;
         const promise = (async () => {
             try {
-                const next = await request(`/api/state?scope=${scope}`) as State;
+                const next = await request(`/api/state?scope=${scope}`);
                 if (epoch !== latestStateRequest.current || accountId !== activeAccountId.current || requestIdentity!==activeIdentity.current) return;
                 if (next.account.id !== accountId) return;
-                if (workspaceIdentityKey(next.account)!==workspaceIdentityKey(auth!.account!)) {
+                if (workspaceIdentityKey(next.account)!==requestIdentity) {
                     // A lazy scope can observe revocation before the next poll.
                     // Drop prior private datasets and reject other older responses.
                     latestStateRequest.current++;
@@ -232,14 +261,14 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
             } catch (error) {
                 if (epoch === latestStateRequest.current && accountId === activeAccountId.current && requestIdentity===activeIdentity.current) {
                     const status=(error as Error&{status?:number}).status;
-                    if(status===401||status===403){latestStateRequest.current++;scopeRequests.current.clear();setState({account:auth!.account!,loadedScopes:[],scopeErrors:{[scope]:actionFailureMessage(error)}});loadedScopes.current.clear();window.dispatchEvent(new Event('timelyo:auth-refresh'));}
-                    else setState(previous=>({...previous,account:auth!.account!,scopeErrors:{...previous?.scopeErrors,[scope]:actionFailureMessage(error)}}));
+                    if(status===401||status===403){latestStateRequest.current++;scopeRequests.current.clear();setState({account,loadedScopes:[],scopeErrors:{[scope]:actionFailureMessage(error)}});loadedScopes.current.clear();window.dispatchEvent(new Event('timelyo:auth-refresh'));}
+                    else setState(previous=>({...previous,account,scopeErrors:{...previous?.scopeErrors,[scope]:actionFailureMessage(error)}}));
                 }
             }
         })();
         scopeRequests.current.set(scope, promise);
         try { await promise; } finally { if (scopeRequests.current.get(scope) === promise) scopeRequests.current.delete(scope); }
-    }, [identityKey]);
+    }, [auth?.account,setModal]);
     const refreshState = useCallback(async (silent: boolean, forceCore=false) => {
         if(auth?.account?.role==='parent'){setState(null);return;}
         if(!forceCore){
@@ -259,7 +288,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
         try {
             // A completed mutation can hold an older reload callback while the
             // user has already selected another reporting/calendar range.
-            const next = await request(`/api/state?scope=core&${new URLSearchParams(coreQueryRef.current)}`) as State;
+            const next = await request(`/api/state?scope=core&${new URLSearchParams(coreQueryRef.current)}`);
             if (requestId !== latestStateRequest.current || requestIdentity!==activeIdentity.current) return;
             if (next.account?.id && next.account.id !== auth?.account?.id) {
                 setAuth(await request("/api/auth"));
@@ -295,7 +324,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
                 catch { /* Retry on the next foreground check. */ }
             } else {setState(previous=>previous?{...previous,coreError:actionFailureMessage(error)}:previous);if(!silent){coreFailureMessage.current=(error as Error).message;setMessage(coreFailureMessage.current);}}
         }
-    }, [selectedMonth, calendarRange.from,calendarRange.to,identityKey, ensureScope]);
+    }, [auth?.account?.id,auth?.account?.role,ensureScope]);
     useEffect(() => { let active=true;const refreshAuth = () => { void request("/api/auth").then(value=>{if(active)setAuth(value);}).catch(error=>{if(active&&!(error instanceof PrivateReadInvalidatedError))alertActionFailure(error);}); }; window.addEventListener("timelyo:auth-refresh", refreshAuth); return () => {active=false;window.removeEventListener("timelyo:auth-refresh", refreshAuth);}; }, []);
     const reload = useCallback(() => refreshState(false), [refreshState]);
     const ensureCore=useCallback(async(force=false)=>{
@@ -355,7 +384,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
                     const next = await request("/api/auth");
                     if (active && JSON.stringify(next.account) !== JSON.stringify(account)) setAuth(next);
                 } else {
-                    const { revision, accountId, adminPermissions } = await request("/api/revision") as { revision: number; accountId: string; adminPermissions?: Account["adminPermissions"] };
+                    const { revision, accountId, adminPermissions } = await request("/api/revision");
                     if (active && accountId !== account.id) {
                         setAuth(await request("/api/auth"));
                         setState(null);
@@ -385,7 +414,7 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
         document.addEventListener("visibilitychange", foregroundCheck);
         window.addEventListener("focus", foregroundCheck);
         return () => { active = false; window.clearInterval(timer); channel?.close(); if (channelRef.current === channel) channelRef.current = null; document.removeEventListener("visibilitychange", foregroundCheck); window.removeEventListener("focus", foregroundCheck); };
-    }, [auth?.account?.id, auth?.account?.role, auth?.account?.requiresAccountSetup, auth?.account?.requiresStudentPhone, auth?.account?.mustChangePassword, auth?.account?.nameConfirmedAt, auth?.account?.adminPermissions, busy, refreshState]);
+    }, [auth?.account, busy, refreshState, setModal]);
     const signInGoogle=useCallback(async(body:GoogleLogin,contact?:StudentContactInput)=>{
         setBusy(true);
         setMessage('');
@@ -553,10 +582,8 @@ export function Scheduler({initialQuizId,quizPath,initialAuth,onAuthChange}:{ini
     if(account.showGoogleLinkOnboarding)return <GoogleLinkOnboarding name={account.name} clientId={auth.clientId} language={language} changeLanguage={changeLanguage} onCompleted={async()=>setAuth(await request('/api/auth'))} logout={logout}/>;
     if(quizPath)return <main className="workspace-startup"><p role="status">{t("正在加载…")}</p></main>;
     if(account.role==='parent')return <Suspense fallback={<p role="status">{t('正在加载…')}</p>}><ParentShell account={account} initialQuizId={linkedQuizId} onLinkedQuizExit={exitLinkedQuiz} language={language} changeLanguage={changeLanguage} logout={logout} refreshIdentity={async()=>setAuth(await request('/api/auth'))}/></Suspense>;
-    const admin = account.role === "admin";
     return <AdminPermissionContext.Provider value={account}><Workspace key={identityKey} initialQuizId={linkedQuizId} onLinkedQuizExit={exitLinkedQuiz} account={account} state={state} ensureScope={ensureScope} setActiveScopes={setActiveScopes} message={message} setMessage={setMessage} reload={reload} logout={logout} modal={modal} setModal={setModal} mutate={mutate} learningMutate={learningMutate} classroomMutate={classroomMutate} busy={busy} calendarDate={calendarDate} setCalendarDate={setCalendarDate} calendarRange={calendarRange} onCalendarRangeChange={onCalendarRangeChange} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} language={language} changeLanguage={changeLanguage}/></AdminPermissionContext.Provider>;
 }
-function BrandLogo({ small = false }: { small?: boolean }) { return <span className={`brand-logo ${small ? "small" : ""}`}><img src="/tickminder-logo.svg" width={small ? 40 : 80} height={small ? 40 : 80} alt={BRAND_NAME} /></span>; }
 function LanguageSwitcher({ language, change }: { language: Language; change: (next: Language) => void }) { return <div className="language-switch" role="group" aria-label={t("语言")}><button type="button" aria-pressed={language === "zh"} onClick={() => change("zh")}>中文</button><span className="language-separator" aria-hidden="true">|</span><button type="button" aria-pressed={language === "en"} onClick={() => change("en")}>EN</button></div>; }
 function SignedInIdentity({ account }: { account: Account }) {
     return <div className="signed-in-identity"><span>{t("当前登录账号")}</span><strong>{account.name}</strong><span className="signed-in-method">{account.username ? `${t("用户名")} · ${account.username}${account.email ? ` · Google: ${account.email}` : ""}` : `Google · ${account.email || "—"}`}</span></div>;
@@ -667,28 +694,41 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     changeLanguage: (next: Language) => void;
 }) {
     const role = account.role as NavigationRole;
-    const items = [...(account.isOwner?[{id:"groups",label:"平台总控制台",Icon:Building2}]:[]),...(role==="admin"?[{id:'billing',label:'财务',Icon:FileText}]:[]),...NAV_ITEMS[role],...(role!=="pending"?[{id:"courses",label:"course.nav.title",Icon:CalendarDays}]:[]),...(role==="admin"?[{id:"groupInfo",label:"集团信息",Icon:Building2},{id:"people",label:"人员与账号",Icon:UsersRound},{id:"settings",label:"设置",Icon:Settings}]:[]), { id: "notifications", label: "通知中心", Icon: Bell }].filter(item=>canAdminView(account,item.id));
+    const items=useMemo(()=>[...(account.isOwner?[{id:"groups",label:"平台总控制台",Icon:Building2}]:[]),...(role==="admin"?[{id:'billing',label:'财务',Icon:FileText}]:[]),...NAV_ITEMS[role],...(role!=="pending"?[{id:"courses",label:"course.nav.title",Icon:CalendarDays}]:[]),...(role==="admin"?[{id:"groupInfo",label:"集团信息",Icon:Building2},{id:"people",label:"人员与账号",Icon:UsersRound},{id:"settings",label:"设置",Icon:Settings}]:[]), { id: "notifications", label: "通知中心", Icon: Bell }].filter(item=>canAdminView(account,item.id)),[role,account]);
     const entryIcons={home:LayoutDashboard,courses:CalendarDays,teaching:BookOpen,finance:FileText,manage:Settings,mine:UserRound};
     const entries=primaryEntries(role);
     // Hubs only organize already-authorized leaves; they grant no extra data access.
-    const available=(view:string)=>items.some(item=>item.id===view)||isPrimaryHub(role,view);
     const permissionSignature=JSON.stringify(account.adminPermissions);
-    const canView=(view:string)=>items.some(item=>item.id===view);
-    const [badgeNow,setBadgeNow]=useState(()=>Date.now());
-    useEffect(()=>{const timer=window.setInterval(()=>setBadgeNow(Date.now()),30_000);return()=>window.clearInterval(timer);},[]);
+    const canView=useCallback((view:string)=>items.some(item=>item.id===view),[items]);
+    const available=useCallback((view:string)=>canView(view)||isPrimaryHub(role,view),[canView,role]);
+    const resolveView=useCallback((view:unknown) => {
+        if (typeof view !== "string") return null;
+        const target = view === "financeHub" && canView("billing") ? "billing"
+            : view === "billing" && role === "admin" && !canView("billing") ? "financeHub"
+            : normalizeManagementView(role,normalizeCourseView(role,view));
+        return available(target) ? target : null;
+    }, [available,canView,role]);
     const badgeIdentity=JSON.stringify([account.id,account.groupId,role,account.adminPermissions]);
-    const [navigationSummary,setNavigationSummary]=useState<{identity:string;counts:CourseTaskCounts|null;error:boolean}>({identity:badgeIdentity,counts:null,error:false});
+    const [homeBadges,setHomeBadges]=useState<{identity:string;counts:CourseTaskCounts|null;error:boolean}>({identity:badgeIdentity,counts:null,error:false});
     const acceptHomeSummary=useCallback((summary:HomeSummary|null,failed=false)=>{
-        if(!summary){setNavigationSummary({identity:badgeIdentity,counts:null,error:failed});return;}
+        if(!summary){setHomeBadges({identity:badgeIdentity,counts:null,error:failed});return;}
         if(summary.accountId!==account.id||summary.groupId!==account.groupId)return;
-        setNavigationSummary({identity:badgeIdentity,counts:summary.navigationCounts,error:false});
+        setHomeBadges({identity:badgeIdentity,counts:summary.navigationCounts,error:false});
     },[account.id,account.groupId,badgeIdentity]);
-    const knownBadgeCounts=navigationSummary.identity===badgeIdentity?navigationSummary.counts:null;
-    const rawBadgeCounts=knownBadgeCounts||{lessons:0,reschedule:0,overview:0,attention:0,pendingAttendance:0,pendingReview:0,makeupNeeded:0};
-    const courseBadge=(count:number)=>knownBadgeCounts?<MenuBadge count={count}/>:<span className="menu-count" role="status" aria-label={navigationSummary.error?(language==="zh"?"待办数量暂不可用":"Pending counts unavailable"):(language==="zh"?"正在加载待办数量":"Loading pending counts")}>{navigationSummary.error?"?":"…"}</span>;
-
-    const badgeCounts=role==="admin"&&!canAdminAction(account,"attendance.view")?{...rawBadgeCounts,attention:0,overview:0}:rawBadgeCounts;
-    const [selectedView, setSelectedView] = useState(() => initialQuizId ? "quizzes" : typeof window !== "undefined" ? legacyWorkspaceView(window.location.search, role) || workspaceViewFromPath(window.location.pathname, role) || "home" : "home");
+    // Resolve the initial URL and role before the first page declares its data needs.
+    // Workspace remounts on an identity or permission change.
+    const [selectedView, setSelectedView] = useState(() => {
+        if(initialQuizId)return "quizzes";
+        if(typeof window==="undefined"||sessionStorage.getItem("tickminder-group-view")==="home")return "home";
+        const url = new URL(window.location.href), saved = window.history.state;
+        const legacy=legacyWorkspaceView(url.search,role);
+        if (legacy) return resolveView(legacy) ?? "home";
+        if (url.pathname === "/" && saved && saved.timelyoRoute !== 1 &&
+            saved.timelyoGroup === account.groupId && saved.timelyoRole === role) {
+            return resolveView(saved.timelyoView) ?? "home";
+        }
+        return resolveView(workspaceViewFromPath(url.pathname,role)) ?? "home";
+    });
     const [openInvoiceList,setOpenInvoiceList]=useState(false);
     const [classroomTaskTarget,setClassroomTaskTarget]=useState<{classroomId:string;taskId:string}|null>(null);
     const clearClassroomTaskTarget=useCallback(()=>setClassroomTaskTarget(null),[]);
@@ -698,50 +738,50 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     const [routeUnavailable,setRouteUnavailable]=useState(()=>typeof window!=='undefined'&&!initialQuizId&&
         window.location.pathname!=='/'&&isWorkspacePath(window.location.pathname)&&
         (selectedView==='home'||!available(selectedView)));
-    const currentViewRef=useRef(selectedView);currentViewRef.current=selectedView;
+    const currentViewRef=useRef(selectedView);
+    useLayoutEffect(()=>{currentViewRef.current=selectedView;},[selectedView]);
     const currentUrlRef=useRef(typeof window!=="undefined"?window.location.pathname+window.location.search:"/");
     useLayoutEffect(() => {
-        const normalizedView=(view:unknown):string=>view==='financeHub'&&canView('billing')?'billing':view==='billing'&&role==='admin'&&!canView('billing')?'financeHub':typeof view==='string'?normalizeManagementView(role,normalizeCourseView(role,view)):"home";
-        const valid = (view: unknown) => typeof view === "string" && available(normalizedView(view));
         const saved = window.history.state || {}, url = new URL(window.location.href);
-        const legacy = legacyWorkspaceView(url.search,role), route = workspaceViewFromPath(url.pathname,role);
-        let target:string;
-        if(initialQuizId){target="quizzes";sessionStorage.removeItem("tickminder-group-view");}
-        else if(sessionStorage.getItem("tickminder-group-view")==="home"){sessionStorage.removeItem("tickminder-group-view");target="home";}
-        else if(legacy)target=legacy;
-        else if(url.pathname==="/"&&saved.timelyoRoute!==1&&saved.timelyoGroup===account.groupId&&saved.timelyoRole===role&&valid(saved.timelyoView))target=normalizedView(saved.timelyoView);
-        else target=route||"home";
-        target=initialQuizId?"quizzes":valid(target)?normalizedView(target):"home";
-        setSelectedView(target);
+        const legacy = legacyWorkspaceView(url.search,role);
+        const target = initialQuizId ? "quizzes" : currentViewRef.current;
+        if(initialQuizId || sessionStorage.getItem("tickminder-group-view")==="home"){
+            sessionStorage.removeItem("tickminder-group-view");
+        }
         if(initialQuizId)url.searchParams.delete("view");
         const destination=initialQuizId?url.pathname+url.search:workspaceUrl(target,role,url.search);
         window.history.replaceState({...saved,timelyoRole:role,timelyoGroup:account.groupId,timelyoView:target,timelyoRoute:1,timelyoMenu:false,...(initialQuizId||legacy==="quizzes"||saved.timelyoView==="quizBank"?{timelyoQuizTab:"bank"}:{})},"",destination);
         currentUrlRef.current=destination;
+    },[account.groupId,role,initialQuizId]);
+    useLayoutEffect(() => {
         const onPopState = () => {
             const raw=window.history.state||{};
             const sameContext=raw.timelyoRole===role&&raw.timelyoGroup===account.groupId;
             const pathView=workspaceViewFromPath(window.location.pathname,role);
             const requested=pathView||raw.timelyoView;
-            const target=sameContext&&valid(requested)?normalizedView(requested):"home";
+            const resolved=sameContext ? resolveView(requested) : null;
+            const target=resolved ?? "home";
             if(target!==currentViewRef.current&&!window.dispatchEvent(new Event("tickminder-navigate",{cancelable:true}))){
                 window.history.pushState({...raw,timelyoRole:role,timelyoGroup:account.groupId,timelyoView:currentViewRef.current,timelyoRoute:1,timelyoMenu:false},"",currentUrlRef.current);return;
             }
             setRouteUnavailable(target==='home'&&window.location.pathname!=='/'&&isWorkspacePath(window.location.pathname));
             if(initialQuizId&&target!=="quizzes")onLinkedQuizExit?.();
-            if(!sameContext||!valid(requested))window.history.replaceState({...raw,timelyoRole:role,timelyoGroup:account.groupId,timelyoView:target,timelyoRoute:1,timelyoMenu:false},"",workspaceUrl(target,role,window.location.search));
+            if(!resolved)window.history.replaceState({...raw,timelyoRole:role,timelyoGroup:account.groupId,timelyoView:target,timelyoRoute:1,timelyoMenu:false},"",workspaceUrl(target,role,window.location.search));
             currentUrlRef.current=window.location.pathname+window.location.search;
             setSelectedView(target);
         };
         window.addEventListener("popstate",onPopState);
         return()=>window.removeEventListener("popstate",onPopState);
-    },[role,account.id,account.groupId,permissionSignature,initialQuizId,onLinkedQuizExit]);
-    const activeView = initialQuizId&&selectedView==='quizzes'?'quizzes':available(selectedView) ? selectedView : 'home';
+    },[role,account.groupId,resolveView,initialQuizId,onLinkedQuizExit]);
+    const activeView = initialQuizId ? 'quizzes' : available(selectedView) ? selectedView : 'home';
     const activeHub=isPrimaryHub(role,activeView);
     const primaryLabel=entries.find(entry=>entry.id===activeView)?.label[language];
     const courseView = isCourseView(role, activeView);
     const managementView = managementArea(role, activeView);
-    if (courseView) lastCourseView.current = activeView;
-    if (managementView) lastManagementViews.current[managementView] = activeView as typeof lastManagementViews.current.people;
+    useLayoutEffect(() => {
+        if (courseView) lastCourseView.current = activeView;
+        if (managementView) lastManagementViews.current[managementView] = activeView as typeof lastManagementViews.current.people;
+    }, [activeView,courseView,managementView]);
     const title = primaryLabel || (activeView==='homework'?(language==='zh'?'功课与任务':'Homework & tasks'):courseView ? activeView === 'schedule' ? '安排课程' : "course.nav.title" : managementView ? managementTitle(managementView) : items.find(item => item.id === activeView)?.label || items[0].label);
     const requiredScope: StateScope | null = activeView === "classrooms" ? "classrooms" : activeView === "accounts" || activeView === "parentRoster" ? "accounts" : null;
     const scopeLoaded = !requiredScope || Boolean(legacyState?.loadedScopes?.includes(requiredScope));
@@ -759,10 +799,14 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     const calendarLessons=calendarReady?lessons:[];
     const homeSummaryActive=activeView==='home';
     const navigation=useHomeSummary<HomeNavigationSummary>({identity:identityKey,accountId:account.id||'',groupId:account.groupId||null,home:false,enabled:!homeSummaryActive});
-    useEffect(()=>{
-        if(homeSummaryActive)return;
-        setNavigationSummary({identity:badgeIdentity,counts:navigation.error?null:navigation.data?.navigationCounts||null,error:Boolean(navigation.error)});
-    },[homeSummaryActive,badgeIdentity,navigation.data,navigation.error]);
+    // Home supplies its own summary. Other pages already subscribe to the navigation projection.
+    const knownBadgeCounts = homeSummaryActive
+        ? homeBadges.identity===badgeIdentity ? homeBadges.counts : null
+        : navigation.error ? null : navigation.data?.navigationCounts ?? null;
+    const badgeError = homeSummaryActive ? homeBadges.identity===badgeIdentity && homeBadges.error : Boolean(navigation.error);
+    const rawBadgeCounts=knownBadgeCounts||{lessons:0,reschedule:0,overview:0,attention:0,pendingAttendance:0,pendingReview:0,makeupNeeded:0};
+    const courseBadge=(count:number)=>knownBadgeCounts?<MenuBadge count={count}/>:<span className="menu-count" role="status" aria-label={badgeError?(language==="zh"?"待办数量暂不可用":"Pending counts unavailable"):(language==="zh"?"正在加载待办数量":"Loading pending counts")}>{badgeError?"?":"…"}</span>;
+    const badgeCounts=role==="admin"&&!canAdminAction(account,"attendance.view")?{...rawBadgeCounts,attention:0,overview:0}:rawBadgeCounts;
 
     useEffect(() => {
         setActiveScopes(requiredScope ? [requiredScope] : []);
@@ -771,17 +815,25 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     useEffect(() => {
         if (!account.id || role === 'pending') return;
         if (requiredScope && !scopeLoaded && !scopeError) void ensureScope(requiredScope);
-    }, [account.id,requiredScope,scopeLoaded,scopeError,ensureScope]);
+    }, [account.id,role,requiredScope,scopeLoaded,scopeError,ensureScope]);
     const showMonth = (role === "student" && activeView === "list") || (role === "teacher" && ["lessons","attendance"].includes(activeView)) || (role === "admin" && activeView === "list");
     const choose = (requested: string) => {
         const area=role==='admin'&&(requested==='people'||requested==='settings')?requested:null;
         const managementTarget = area ? (canView(lastManagementViews.current[area])?lastManagementViews.current[area]:items.find(item=>managementArea(role,item.id)===area)?.id||"home") : requested;
         const courseTarget=canView(lastCourseView.current)?lastCourseView.current:items.find(item=>isCourseView(role,item.id))?.id;
-        const id = requested === "financeHub"&&canView("billing") ? "billing" : requested === "courses" ? courseTarget : normalizeManagementView(role,normalizeCourseView(role,managementTarget));
+        const id = requested === "quizHistory" ? "quizzes" : requested === "financeHub"&&canView("billing") ? "billing" : requested === "courses" ? courseTarget : normalizeManagementView(role,normalizeCourseView(role,managementTarget));
         if (!id || !available(id)) return;
         if(id!==activeView&&!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;
         setRouteUnavailable(false);
-        if(id==='quizzes'&&id!==activeView){window.location.assign(workspaceUrl(id,role,window.location.search));return;}
+        // Quiz is a separate entry with a server-side identity check. Keep the same
+        // navigation guard, permissions and language for the bank and history.
+        if (id === "quizzes" && id !== activeView) {
+            const destination = new URL(workspaceUrl(id,role,window.location.search), window.location.origin);
+            if (requested === "quizHistory") destination.pathname = tikQuizPath("history");
+            destination.searchParams.set("lang", language);
+            window.location.assign(destination);
+            return;
+        }
         if (id !== activeView) {
             const next = { ...(window.history.state || {}), timelyoRole: role, timelyoGroup: account.groupId, timelyoView: id,timelyoRoute:1, timelyoMenu: false };
             const url=workspaceUrl(id,role,window.location.search);
@@ -815,7 +867,10 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
             watchPreview={account.watchPreview} quizBadge={<MenuBadge quizOnly/>}/> : null;
     if(activeHub){pageContent=<NavigationHub sections={sections} onChoose={choose} leading={shortcuts}>
         {(activeView==='manageHub'||activeView==='myHub')&&<><div className="navigation-hub-actions" data-testid="hub-utility-actions">
-            {account.groupId==='next-genn-edu'&&<a href="/whatsapp" data-testid="hub-whatsapp"><ServiceBrandIcon service="whatsapp"/><span>{language==='zh'?'连接 WhatsApp':'Connect WhatsApp'}</span></a>}
+            {account.groupId==='next-genn-edu'&&<a href={`/whatsapp?lang=${language}`} data-testid="hub-whatsapp"
+                onClick={event => {
+                    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !navigationAllowed(event.nativeEvent)) event.preventDefault();
+                }}><ServiceBrandIcon service="whatsapp"/><span>{language==='zh'?'连接 WhatsApp':'Connect WhatsApp'}</span></a>}
             <Button type="button" variant="outline" data-testid="hub-refresh" onClick={()=>void reload()}><RefreshCw size={18} aria-hidden="true"/><span>{t('刷新')}</span></Button>
             <Button type="button" variant="outline" data-testid="hub-signout" onClick={guardedSignOut}><LogOut size={18} aria-hidden="true"/><span>{t('退出登录')}</span></Button>
         </div><LegalLinks language={language} className="navigation-hub-legal"/></>}
@@ -829,7 +884,7 @@ function Workspace({ initialQuizId,onLinkedQuizExit,account, state:legacyState, 
     else if (activeView === "home" && role === "pending") {
         pageContent = <section className="panel pending-home"><h2>{t(account.assignmentStatus === "ACTIVE" ? "账号已启用" : "等待分配")}</h2><p>{t("管理员分配身份后，课程、功课及班级会显示在这里。")}</p>{account.pendingExpiresAt && <p className="notice">{t("待分配期限")} · {new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en-GB",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"medium",timeStyle:"short"}).format(new Date(account.pendingExpiresAt))}<br/>{t("新注册账号在 7 天内未启用或绑定，会到期清理。请联系管理员。")}</p>}<Button variant="outline" onClick={()=>choose("myAccount")}>{t("我的账号")}</Button></section>;
     } else if (activeView === "home" && role !== "pending") {
-        pageContent = <HomeDashboard identityKey={identityKey} role={role} name={account.name} accountId={account.id || ""} groupId={account.groupId || null} onSummary={acceptHomeSummary} shortcuts={<WorkspaceShortcuts {...links} placement="home"/>} studyLinks={studyLinks} onNavigate={destination=>{if(destination==='quizHistory'){if(!canView('quizzes')||!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;window.location.assign('/quizzes/history');}else choose(destination);}} onOpenTask={(classroomId,taskId)=>{if(!canView('classrooms')||!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;setClassroomTaskTarget({classroomId,taskId});choose('classrooms');}}/>;
+        pageContent = <HomeDashboard identityKey={identityKey} role={role} name={account.name} accountId={account.id || ""} groupId={account.groupId || null} onSummary={acceptHomeSummary} shortcuts={<WorkspaceShortcuts {...links} placement="home"/>} studyLinks={studyLinks} onNavigate={choose} onOpenTask={(classroomId,taskId)=>{if(!canView('classrooms')||!window.dispatchEvent(new Event('tickminder-navigate',{cancelable:true})))return;setClassroomTaskTarget({classroomId,taskId});choose('classrooms');}}/>;
     } else if (activeView === "notifications") {
         pageContent = <NotificationWorkspace key={`${account.groupId}:${role}`} role={role} language={language} learningMutate={learningMutate} courseMutate={mutate} onLesson={lesson=>setModal({type:'edit',lesson})} busy={busy}/>;
     } else if (activeView === "myAccount") {

@@ -2,7 +2,7 @@
 import {PasswordInput} from '@/components/password-input';
 import {tickLearnAccountOrigin} from '@/lib/ticklearn-routes';
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { groupFetch } from "@/lib/group-client";
 import { alertActionFailure, readApiJson, showActionToast } from "@/lib/action-feedback";
 import { type Language, t } from "@/lib/i18n";
@@ -21,8 +21,11 @@ export function GoogleAccountLink({ clientId, language, tickLearn, onLinked, onB
   const button = useRef<HTMLDivElement>(null), passwordRef = useRef(""), inFlight = useRef(false);
   const popup = useRef<Window|null>(null);
   const callbacks = useRef({ onLinked, onBusyChange });
-  passwordRef.current = password;
-  callbacks.current = { onLinked, onBusyChange };
+  // Callbacks from the Google SDK must observe only committed input and props.
+  useLayoutEffect(() => {
+    passwordRef.current = password;
+    callbacks.current = {onLinked, onBusyChange};
+  }, [password, onLinked, onBusyChange]);
   useEffect(() => {
     if (!clientId) return;
     let active = true;
