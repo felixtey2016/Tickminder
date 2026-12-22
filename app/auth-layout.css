@@ -5,7 +5,8 @@
 .auth-login-shell .auth-story-brand {display:flex;align-items:center;gap:12px;}
 .auth-login-shell .auth-story-brand .brand-logo {flex:none;width:40px;height:40px;margin:0;background:transparent;}
 .auth-login-shell .auth-story-brand>strong {color:var(--ui-brand-ink);font-size:27px;font-weight:700;line-height:1.25;letter-spacing:-.025em;}
-.auth-login-shell .auth-story-illustration {display:block;align-self:center;width:260px;max-width:100%;height:auto;aspect-ratio:1;object-fit:contain;margin:24px auto 20px;}
+.auth-login-shell .auth-story-illustration {display:block;align-self:center;width:260px;max-width:100%;height:auto;aspect-ratio:1;margin:24px auto 20px;}
+.auth-login-shell .auth-story-illustration img {display:block;width:100%;height:auto;}
 .auth-login-shell .auth-story h2 {margin:0 0 12px;color:var(--ui-text);font-size:32px;line-height:1.25;letter-spacing:-.025em;overflow-wrap:anywhere;}
 .auth-login-shell .auth-story p {margin:0;max-width:32ch;color:var(--ui-muted);font-size:16px;line-height:1.7;}
 .auth-login-shell .auth-card {min-width:0;width:100%;padding:24px 32px;border:1px solid var(--ui-border);border-radius:12px;background:var(--ui-surface);box-shadow:none;}
@@ -36,7 +37,8 @@
   color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border);
   border-radius:12px; text-decoration:none; overflow-wrap:anywhere; scroll-margin:16px;
 }
-.auth-login-shell .auth-paths img {height:38px;width:38px;flex:none;object-fit:contain;margin:0;background:transparent}
+.auth-login-shell .auth-paths picture {display:block;flex:none;width:38px;height:38px;}
+.auth-login-shell .auth-paths img {display:block;height:100%;width:100%;object-fit:contain;margin:0;background:transparent}
 .auth-login-shell .auth-paths span {display:grid;gap:3px;min-width:0;line-height:1.35;text-align:left}
 .auth-login-shell .auth-paths strong {font-size:1rem;font-weight:700}
 .auth-login-shell .auth-paths small {font-size:.84rem;color:var(--ui-muted)}
@@ -46,7 +48,7 @@
 .auth-login-shell .auth-paths .auth-ticklearn strong {color:var(--ui-accent)}
 .auth-login-shell .auth-paths a:active,.auth-login-shell .auth-card .primary-full:active {box-shadow:inset 0 0 0 2px var(--ui-accent);filter:brightness(.92)}
 .auth-login-shell #centre-login {scroll-margin-top:104px}
-@media(max-width:380px){.auth-login-shell .auth-paths a {gap:8px;padding:9px}.auth-login-shell .auth-paths img{width:31px;height:31px}}
+@media(max-width:380px){.auth-login-shell .auth-paths a {gap:8px;padding:9px}.auth-login-shell .auth-paths picture{width:31px;height:31px}}
 .auth-login-shell .auth-foot {margin-top:22px;color:var(--ui-muted);font-size:13px;line-height:1.6;}
 .auth-login-shell .auth-card .auth-legal-note {margin:14px 0 0;color:var(--ui-muted);font-size:12px;line-height:1.5;}
 .auth-login-shell .auth-legal {margin-top:4px;gap:8px;}

@@ -11,7 +11,16 @@ import {t,type Language} from "@/lib/i18n";
 import {PasswordRecoveryButton} from "./password-recovery";
 import type {StudentContactInput} from '@/lib/student-contact';
 
-export function AuthBrandLogo({ small = false }: { small?: boolean }) { return <span className={`brand-logo ${small ? "small" : ""}`}><img src="/tickminder-logo.svg" width={small ? 40 : 80} height={small ? 40 : 80} alt={BRAND_NAME} /></span>; }
+export function TickMinderMark({size, alt = "", className}: {size:number; alt?:string; className?:string}) {
+    return <picture className={className}>
+        <source type="image/svg+xml" srcSet="/tickminder-logo.svg"/>
+        <img src="/tickminder-logo-192.png" width={size} height={size} alt={alt}/>
+    </picture>;
+}
+
+export function AuthBrandLogo({ small = false }: { small?: boolean }) {
+    return <TickMinderMark size={small ? 40 : 80} alt={BRAND_NAME} className={small ? "brand-logo small" : "brand-logo"}/>;
+}
 export function AuthLanguageSwitcher({ language, change }: { language: Language; change: (next: Language) => void }) { return <div className="language-switch" role="group" aria-label={t("语言")}><button type="button" aria-pressed={language === "zh"} onClick={() => change("zh")}>中文</button><span className="language-separator" aria-hidden="true">|</span><button type="button" aria-pressed={language === "en"} onClick={() => change("en")}>EN</button></div>; }
 function SignupPhoneForm({language,registration,busy}:{language:Language;registration:{submit:(contact:StudentContactInput)=>Promise<void>;cancel:()=>void};busy:boolean}){
     const feedback=useFieldFeedback(language);
@@ -50,10 +59,18 @@ export function LoginForm({ googleButton, clientId, login, busy, message, langua
     const feedback = useFieldFeedback(language, true);
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
-    return <main className="auth-shell auth-login-shell"><div className="auth-layout"><section className="auth-story"><div className="auth-story-brand"><AuthBrandLogo/><strong>{BRAND_NAME}</strong></div><img className="auth-story-illustration" src="/mascots/reading.png" width={512} height={512} alt="" loading="lazy" decoding="async"/><h2>{t("学习与协作")}</h2><p>{t("集中管理课程日程、功课与教学资料。")}</p></section><div className="auth-card"><div className="auth-login-heading"><div className="auth-mobile-brand"><AuthBrandLogo small/><strong>{BRAND_NAME}</strong></div><AuthLanguageSwitcher language={language} change={changeLanguage}/></div><p className="eyebrow">{language === "zh" ? `欢迎使用 ${BRAND_NAME}` : `Welcome to ${BRAND_NAME}`}</p><h1>{registration?(language==='zh'?'完成注册':'Complete registration'):(language==='zh'?'选择入口':'Choose where to go')}</h1>{invitedGroup&&<p className="notice">{t("注册加入")} · {invitedGroup}</p>}{registration&&<SignupPhoneForm language={language} registration={registration} busy={busy}/>}
+    return <main className="auth-shell auth-login-shell"><div className="auth-layout"><section className="auth-story"><div className="auth-story-brand"><AuthBrandLogo/><strong>{BRAND_NAME}</strong></div>
+        <picture className="auth-story-illustration">
+          <source type="image/webp" srcSet="/mascots/reading-260.webp 260w, /mascots/reading-512.webp 512w" sizes="260px"/>
+          <img src="/mascots/reading.png" width={512} height={512} alt="" loading="lazy" decoding="async"/>
+        </picture>
+        <h2>{t("学习与协作")}</h2><p>{t("集中管理课程日程、功课与教学资料。")}</p></section><div className="auth-card"><div className="auth-login-heading"><div className="auth-mobile-brand"><AuthBrandLogo small/><strong>{BRAND_NAME}</strong></div><AuthLanguageSwitcher language={language} change={changeLanguage}/></div><p className="eyebrow">{language === "zh" ? `欢迎使用 ${BRAND_NAME}` : `Welcome to ${BRAND_NAME}`}</p><h1>{registration?(language==='zh'?'完成注册':'Complete registration'):(language==='zh'?'选择入口':'Choose where to go')}</h1>{invitedGroup&&<p className="notice">{t("注册加入")} · {invitedGroup}</p>}{registration&&<SignupPhoneForm language={language} registration={registration} busy={busy}/>}
     {!registration&&<nav aria-label={language==='zh'?'选择入口':'Choose a destination'} className="auth-paths">
         <a className="auth-ticklearn" href={learningSession?'/api/ticklearn/entry?lang='+language:tickLearnStudyOrigin+'/ticklearn/login?lang='+language}>
-          <img src="/branding/ticklearn-logo.png" width="40" height="40" alt=""/>
+          <picture>
+            <source type="image/webp" srcSet="/branding/ticklearn-logo.webp"/>
+            <img src="/branding/ticklearn-logo.png" width="40" height="40" alt=""/>
+          </picture>
           <span><strong>{learningSession?(language==='zh'?'进入我的学习':'Go to my learning'):(language==='zh'?'去 TickLearn 学习':'Study with TickLearn')}</strong>
           <small>{language==='zh'?'做练习、看视频、玩游戏':'Quizzes, videos and games'}</small></span>
           <ArrowRight aria-hidden="true"/>

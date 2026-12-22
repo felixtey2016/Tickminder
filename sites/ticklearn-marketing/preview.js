@@ -141,7 +141,12 @@ Object.assign(translations, {
 });
 const params=new URLSearchParams(location.search);
 function stored(key){try{return sessionStorage.getItem(key);}catch{return null;}}
-function remember(key,value){try{value===null?sessionStorage.removeItem(key):sessionStorage.setItem(key,value);}catch{}}
+function remember(key,value){
+ try{
+  if(value===null)sessionStorage.removeItem(key);
+  else sessionStorage.setItem(key,value);
+ }catch{}
+}
 let language=Object.hasOwn(codes,params.get('lang'))?params.get('lang'):stored('ticklearn-language')||'zh';
 if(!Object.hasOwn(codes,language))language='zh';
 const translate=key=>translations[key]?.[Object.keys(codes).indexOf(language)]??key;

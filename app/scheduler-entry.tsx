@@ -9,7 +9,7 @@ import {setLanguage,t,type Language} from "@/lib/i18n";
 import {readBrowserLanguagePreference,rememberLanguagePreference} from "@/lib/language-preference";
 import {groupFetch,setClientGroup} from "@/lib/group-client";
 import {alertActionFailure,readApiJson,showActionToast} from "@/lib/action-feedback";
-import {LoginForm,AuthLanguageSwitcher} from "./login-form";
+import {LoginForm,AuthLanguageSwitcher,TickMinderMark} from "./login-form";
 import type {SchedulerAuth} from "./scheduler";
 import {readClientAuth,submitClientAuth,SignupPhoneRequired,type GoogleLogin} from '@/lib/client-auth-read';
 import type {StudentContactInput} from '@/lib/student-contact';
@@ -40,7 +40,7 @@ function quizAccountReady(account: Account | null | undefined): account is Accou
 function WorkspaceStartup({error}:{error?:Error|null}){
   useEffect(()=>{if(error)reportClientException(error,"render_failure");},[error]);
   return <main className="workspace-startup" aria-busy={!error}>
-    <img src="/tickminder-logo-192.png" alt="" width={56} height={56}/>
+    <TickMinderMark size={56}/>
     <h1>{BRAND_NAME}</h1>
     {error ? <><p role="alert">页面暂时无法加载 / Unable to load the page</p><button type="button" onClick={() => window.location.reload()}>重新加载 / Reload</button></> : <p role="status">正在加载… / Loading…</p>}
   </main>;
@@ -67,7 +67,9 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
   const quizDestination = quizPath || (legacyView === 'quizzes' || legacyView === 'quizBank' ? '/quizzes/bank' : undefined);
   const quizOwnsSession = Boolean(quizDestination && quizAccountReady(auth?.account));
   const isTickLearnOnly = auth?.account?.role === 'learner' && !quizDestination;
-  const quizNeedsLogin = Boolean(quizDestination && auth && !auth.account);
+  const guest = auth !== null && !auth.account;
+  const quizNeedsLogin = Boolean(quizDestination && guest);
+  const googleClientId = (guest || isTickLearnOnly) && !quizNeedsLogin ? auth?.clientId : undefined;
   useEffect(() => {
     if (!ready || !quizNeedsLogin || !quizDestination) return;
     const destination = quizPath ? window.location.href : new URL(quizDestination, window.location.origin);
@@ -87,7 +89,7 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
     return()=>controller.abort();
   },[retry,acceptAuth,readLanguage]);
   useEffect(()=>{
-    if(!auth||auth.account)return;
+    if(!guest)return;
     const code=new URLSearchParams(location.search).get("group");if(!code)return;
     const controller=new AbortController();
     void groupFetch(`/api/groups?code=${encodeURIComponent(code)}`,{signal:controller.signal,cache:"no-store"}).then(async response=>{
@@ -96,7 +98,7 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
       if(!controller.signal.aborted)setInvitedGroup(result.group?.name||"");
     }).catch(error=>{if(!controller.signal.aborted)setMessage(alertActionFailure(error));});
     return()=>controller.abort();
-  },[auth?.account,auth?.clientId]);
+  },[guest]);
   const signIn=useCallback(async(body:GoogleLogin | {username:string;password:string},contact?:StudentContactInput)=>{
     if(inFlight.current)return;inFlight.current=true;setBusy(true);setMessage("");
     try{
@@ -111,11 +113,11 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
     finally{inFlight.current=false;if(alive.current)setBusy(false);}
   },[acceptAuth]);
   useEffect(()=>{
-    if(!ready||!auth||(auth.account&&!isTickLearnOnly)||!auth.clientId||!googleButton.current)return;
+    if(!ready||!googleClientId||!googleButton.current)return;
     let active=true;
     const setup=()=>{
       const google=(window as GoogleWindow).google;if(!active||!google||!googleButton.current)return;
-      google.accounts.id.initialize({client_id:auth.clientId!,callback:value=>{if(active)void signIn({...value,groupCode:new URLSearchParams(location.search).get("group")||undefined});}});
+      google.accounts.id.initialize({client_id:googleClientId,callback:value=>{if(active)void signIn({...value,groupCode:new URLSearchParams(location.search).get("group")||undefined});}});
       googleButton.current.innerHTML="";
       google.accounts.id.renderButton(googleButton.current,{theme:"outline",size:"large",width:Math.max(200,Math.min(300,googleButton.current.clientWidth)),text:"signin_with",locale:language==="zh"?"zh_CN":"en"});
     };
@@ -123,7 +125,7 @@ export function SchedulerEntry({initialQuizId,quizPath}:{initialQuizId?:string;q
     let script=document.querySelector<HTMLScriptElement>("#timelyo-google-script");
     if(!script){script=document.createElement("script");script.id="timelyo-google-script";script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;document.head.appendChild(script);}
     script.addEventListener("load",setup);return()=>{active=false;script?.removeEventListener("load",setup);};
-  },[ready,auth?.account,auth?.clientId,isTickLearnOnly,language,signIn]);
+  },[ready,googleClientId,language,signIn]);
   function changeLanguage(next:Language){setLanguage(next);setLanguageState(next);rememberLanguagePreference(next);
     const url = new URL(window.location.href);
     if (!quizDestination && url.searchParams.has("lang")) {

@@ -130,11 +130,25 @@ export const billingBasisSql=`WITH f AS(SELECT ? AS gid,? AS sid,? AS lo,? AS hi
 export function billingMonthBounds(month:string){const from=month+'-01',until=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),1)).toISOString().slice(0,10);return{start:new Date(from+'T00:00:00+08:00').toISOString(),end:new Date(until+'T00:00:00+08:00').toISOString()};}
 async function basisSnapshot(actor:Account,studentId:string,month:string){const bounds=billingMonthBounds(month);return(await read<{snapshot:string}>(actor,billingBasisSql,context(actor).group,studentId,bounds.start,bounds.end))[0]?.snapshot||'';}
 type Adjustment={id:string;studentId:string;lineId:string;revision:number;amountCents:number|null;basisHash:string;reason:string;createdAt:string};
+// Keep the original adjustment input stable. Display-only lesson fields must
+// not invalidate existing adjustments or be removed from the visible line.
+function adjustmentBasisLine(line:BillingLine){
+ const original={...line};
+ delete original.plannedStart;
+ delete original.plannedEnd;
+ delete original.actualStart;
+ delete original.actualEnd;
+ delete original.lessonStatus;
+ delete original.sessionStatus;
+ return original;
+}
 async function applyAdjustments(actor:Account,studentId:string,month:string,lines:BillingLine[],includeBasis:boolean,snapshots:Map<string,string>|undefined,adjustments:Adjustment[]){
  if(!includeBasis&&!adjustments.length)return;
  const snapshot=await basisSnapshot(actor,studentId,month);
  snapshots?.set(studentId,snapshot);
- for(const line of lines){const adjustment=adjustments.find(item=>item.lineId===line.id);if(!includeBasis&&!adjustment)continue;const {plannedStart:_plannedStart,plannedEnd:_plannedEnd,actualStart:_actualStart,actualEnd:_actualEnd,lessonStatus:_lessonStatus,sessionStatus:_sessionStatus,...original}=line,basisHash=await hash({line:original,snapshot});line.basisHash=basisHash;line.originalAmountCents=line.amountCents;line.adjustmentRevision=adjustment?.revision||0;line.adjustment=null;if(!adjustment)continue;
+ for(const line of lines){const adjustment=adjustments.find(item=>item.lineId===line.id);if(!includeBasis&&!adjustment)continue;
+  const basisHash=await hash({line:adjustmentBasisLine(line),snapshot});
+  line.basisHash=basisHash;line.originalAmountCents=line.amountCents;line.adjustmentRevision=adjustment?.revision||0;line.adjustment=null;if(!adjustment)continue;
   line.adjustment={id:adjustment.id,amountCents:adjustment.amountCents,reason:adjustment.reason,createdAt:adjustment.createdAt,stale:adjustment.basisHash!==basisHash};
   if(includeBasis)line.adjustmentHistory=adjustments.filter(item=>item.lineId===line.id).slice(0,20).map(item=>({id:item.id,amountCents:item.amountCents,reason:item.reason,createdAt:item.createdAt}));
   if(adjustment.amountCents===null)continue;
