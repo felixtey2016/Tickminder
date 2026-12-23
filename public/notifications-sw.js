@@ -46,23 +46,61 @@ function publicAsset(url) {
     (/^\/_next\/static\/.*\.(?:js|css|woff2?)$/.test(url.pathname) ||
      /^\/(?:mascots\/[a-z0-9-]+|tickminder-logo(?:-\d+)?|notification-badge)\.(?:svg|png)$/.test(url.pathname));
 }
-async function assetResponse(request) {
+// A broken cache must never prevent a public asset from loading.
+const CACHE_LOOKUP_MS = 250;
+function reusable(response) {
+  return response?.status === 200 && response.type === 'basic' &&
+    !response.redirected && !/private|no-store/i.test(response.headers.get('cache-control') || '');
+}
+async function lookup(request) {
   const cache = await caches.open(ASSET_CACHE);
-  const cached = await cache.match(request);
-  if (cached && request.cache !== 'reload') return cached;
-  const response = await fetch(request);
-  if (response.ok && response.type === 'basic' && !/private|no-store/i.test(response.headers.get('cache-control') || '')) {
+  const fresh = request.cache === 'reload' || request.cache === 'no-cache';
+  return {cache, hit: fresh ? undefined : await cache.match(request)};
+}
+async function lookupWithinBudget(request) {
+  let timer;
+  try {
+    return await Promise.race([
+      lookup(request),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), CACHE_LOOKUP_MS); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function saveAsset(cache, request, response) {
+  try {
     await cache.put(request, response.clone());
     const keys = await cache.keys();
     await Promise.all(keys.slice(0, Math.max(0, keys.length - 100)).map(key => cache.delete(key)));
+  } catch {
+    // Quota, storage policy and eviction errors only affect future cache hits.
   }
-  return response;
+}
+async function assetResponse(request) {
+  const entry = await lookupWithinBudget(request);
+  if (reusable(entry?.hit)) return {response: entry.hit};
+  const response = await fetch(request);
+  // Clone before the browser consumes the body, without delaying delivery.
+  const saved = entry && reusable(response) ? saveAsset(entry.cache, request, response) : undefined;
+  return {response, saved};
 }
 self.addEventListener('fetch', event => {
-  if (event.request.method === 'GET' && publicAsset(new URL(event.request.url))) event.respondWith(assetResponse(event.request));
+  const {request} = event;
+  if (request.method !== 'GET' || request.mode === 'navigate' || request.cache === 'no-store' ||
+      !publicAsset(new URL(request.url))) return;
+  const result = assetResponse(request);
+  event.respondWith(result.then(({response}) => response));
+  // The fetch rejection belongs to respondWith. Only storage work runs in the background.
+  event.waitUntil(result.then(({saved}) => saved, () => undefined));
 });
 self.addEventListener('message', event => {
   if (event.data?.type !== 'cache-public-assets' || !Array.isArray(event.data.urls)) return;
   const urls = event.data.urls.filter(url => { try { return typeof url === 'string' && publicAsset(new URL(url, self.location.origin)); } catch { return false; } }).slice(0, 30);
-  event.waitUntil(Promise.allSettled(urls.map(url => assetResponse(new Request(url)))));
+  event.waitUntil(Promise.allSettled(urls.map(async url => {
+    const {saved} = await assetResponse(new Request(url));
+    await saved;
+  })));
 });
